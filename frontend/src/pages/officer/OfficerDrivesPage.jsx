@@ -1,6 +1,16 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Lock, Plus, Send, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  FileUp,
+  Lock,
+  Plus,
+  Send,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest } from '../../api/client';
+import { apiRequest, uploadPdfToPresignedUrl } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
 import StatusBadge from '../../components/StatusBadge';
@@ -13,6 +23,7 @@ const EMPTY_FORM = {
   location: '',
   deadline: '',
   description: '',
+  pdf_s3_key: '',
   min_cgpa: '7.0',
   min_10th_pct: '60',
   min_12th_pct: '60',
@@ -48,6 +59,14 @@ export default function OfficerDrivesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [baselineRules, setBaselineRules] = useState(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractError, setExtractError] = useState('');
+  const [extractWarnings, setExtractWarnings] = useState([]);
+  const [extractNotice, setExtractNotice] = useState('');
+  const [simulating, setSimulating] = useState(false);
+  const [simResult, setSimResult] = useState(null);
+  const [simError, setSimError] = useState('');
   const [closeModalDrive, setCloseModalDrive] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -83,6 +102,7 @@ export default function OfficerDrivesPage() {
       location: drive.location || '',
       deadline: toDatetimeLocal(drive.deadline),
       description: drive.description || '',
+      pdf_s3_key: drive.pdf_s3_key || '',
       min_cgpa: r.min_cgpa !== null && r.min_cgpa !== undefined ? String(r.min_cgpa) : '',
       min_10th_pct: r.min_10th_pct !== null && r.min_10th_pct !== undefined ? String(r.min_10th_pct) : '',
       min_12th_pct: r.min_12th_pct !== null && r.min_12th_pct !== undefined ? String(r.min_12th_pct) : '',
@@ -106,12 +126,27 @@ export default function OfficerDrivesPage() {
         label: c.label || '',
       })),
     });
+    setBaselineRules(drive.rules || null);
+    setExtractError('');
+    setExtractWarnings([]);
+    setExtractNotice('');
+    setSimResult(null);
+    setSimError('');
     setError('');
     setNotice('');
   };
 
-  const buildPayload = () => {
-    const deadlineIso = form.deadline ? new Date(form.deadline).toISOString() : '';
+  const resetFormState = () => {
+    setForm(EMPTY_FORM);
+    setBaselineRules(null);
+    setExtractError('');
+    setExtractWarnings([]);
+    setExtractNotice('');
+    setSimResult(null);
+    setSimError('');
+  };
+
+  const buildRulesPayload = () => {
     const customRulesPayload = form.custom_rules
       .filter((c) => c.field.trim() && c.value !== '')
       .map((c) => {
@@ -148,26 +183,135 @@ export default function OfficerDrivesPage() {
     }
 
     return {
+      min_cgpa: form.min_cgpa !== '' ? Number(form.min_cgpa) : null,
+      min_10th_pct: form.min_10th_pct !== '' ? Number(form.min_10th_pct) : null,
+      min_12th_pct: form.min_12th_pct !== '' ? Number(form.min_12th_pct) : null,
+      max_active_backlogs:
+        form.max_active_backlogs !== '' ? Number(form.max_active_backlogs) : null,
+      allowed_branches: parseList(form.allowed_branches).map((b) => b.toUpperCase()),
+      allowed_passing_years: parsedYears,
+      allow_already_placed: form.allow_already_placed,
+      dream_offer_multiplier: Number(form.dream_offer_multiplier || 1.5),
+      any_of: anyOfPayload,
+      custom_rules: customRulesPayload,
+    };
+  };
+
+  const buildPayload = () => {
+    const deadlineIso = form.deadline ? new Date(form.deadline).toISOString() : '';
+    return {
       company_name: form.company_name.trim(),
       role: form.role.trim(),
       ctc_lpa: Number(form.ctc_lpa),
       location: form.location.trim(),
       description: form.description.trim(),
       deadline: deadlineIso,
-      rules: {
-        min_cgpa: form.min_cgpa !== '' ? Number(form.min_cgpa) : null,
-        min_10th_pct: form.min_10th_pct !== '' ? Number(form.min_10th_pct) : null,
-        min_12th_pct: form.min_12th_pct !== '' ? Number(form.min_12th_pct) : null,
-        max_active_backlogs:
-          form.max_active_backlogs !== '' ? Number(form.max_active_backlogs) : null,
-        allowed_branches: parseList(form.allowed_branches).map((b) => b.toUpperCase()),
-        allowed_passing_years: parsedYears,
-        allow_already_placed: form.allow_already_placed,
-        dream_offer_multiplier: Number(form.dream_offer_multiplier || 1.5),
-        any_of: anyOfPayload,
-        custom_rules: customRulesPayload,
-      },
+      pdf_s3_key: form.pdf_s3_key || null,
+      rules: buildRulesPayload(),
     };
+  };
+
+  const handlePdfUploadAndExtract = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setExtractError('');
+    setExtractWarnings([]);
+    setExtractNotice('');
+
+    if (file.type && file.type !== 'application/pdf') {
+      setExtractError('Only PDF files (.pdf) are supported for JD rule extraction.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setExtractError('PDF exceeds the 5 MB upload limit.');
+      return;
+    }
+
+    setExtracting(true);
+    try {
+      const presign = await apiRequest('/officer/drives/upload-pdf-url', {
+        method: 'POST',
+        token: user.idToken,
+        body: { content_type: 'application/pdf', file_size: file.size },
+      });
+      await uploadPdfToPresignedUrl(presign.upload_url, file);
+      const res = await apiRequest('/officer/drives/extract-rules', {
+        method: 'POST',
+        token: user.idToken,
+        body: { pdf_s3_key: presign.s3_key },
+      });
+
+      const ext = res.extracted || {};
+      const r = ext.rules || {};
+      setForm((prev) => ({
+        ...prev,
+        company_name: ext.company_name || prev.company_name,
+        role: ext.role || prev.role,
+        ctc_lpa:
+          ext.ctc_lpa !== null && ext.ctc_lpa !== undefined ? String(ext.ctc_lpa) : prev.ctc_lpa,
+        location: ext.location || prev.location,
+        description: ext.description || prev.description,
+        pdf_s3_key: presign.s3_key,
+        min_cgpa: r.min_cgpa !== null && r.min_cgpa !== undefined ? String(r.min_cgpa) : '',
+        min_10th_pct:
+          r.min_10th_pct !== null && r.min_10th_pct !== undefined ? String(r.min_10th_pct) : '',
+        min_12th_pct:
+          r.min_12th_pct !== null && r.min_12th_pct !== undefined ? String(r.min_12th_pct) : '',
+        max_active_backlogs:
+          r.max_active_backlogs !== null && r.max_active_backlogs !== undefined
+            ? String(r.max_active_backlogs)
+            : '',
+        allowed_branches: (r.allowed_branches || []).join(', '),
+        allowed_passing_years: (r.allowed_passing_years || []).join(', '),
+        allow_already_placed: r.allow_already_placed !== false,
+        dream_offer_multiplier: String(r.dream_offer_multiplier ?? 1.5),
+        any_of: (r.any_of || []).map((g) => ({
+          min_cgpa: g.min_cgpa ?? '',
+          min_10th_pct: g.min_10th_pct ?? '',
+          min_12th_pct: g.min_12th_pct ?? '',
+        })),
+        custom_rules: (r.custom_rules || []).map((c) => ({
+          field: c.field || '',
+          op: c.op || '>=',
+          value: Array.isArray(c.value) ? c.value.join(', ') : String(c.value ?? ''),
+          label: c.label || '',
+        })),
+      }));
+      setExtractWarnings(res.warnings || []);
+      setExtractNotice('Draft rules extracted from PDF. Review every field and set the deadline before saving.');
+    } catch (err) {
+      setExtractError(
+        err?.code === 'SCANNED_PDF_NO_TEXT'
+          ? err.message || 'Scanned PDF contains no selectable text. Please enter rules manually.'
+          : err?.message || 'Unable to extract rules from PDF. Please enter rules manually.'
+      );
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleSimulate = async () => {
+    setSimError('');
+    setSimulating(true);
+    try {
+      const rules = buildRulesPayload();
+      const res = await apiRequest('/officer/drives/simulate', {
+        method: 'POST',
+        token: user.idToken,
+        body: {
+          ctc_lpa: form.ctc_lpa ? Number(form.ctc_lpa) : 0,
+          rules,
+          baseline_rules: baselineRules,
+        },
+      });
+      setSimResult(res);
+    } catch (err) {
+      setSimError(err?.message || 'Unable to run What-If simulation.');
+    } finally {
+      setSimulating(false);
+    }
   };
 
   const handleSave = async (e) => {
@@ -192,7 +336,7 @@ export default function OfficerDrivesPage() {
         });
         setNotice('Drive saved as DRAFT.');
       }
-      setForm(EMPTY_FORM);
+      resetFormState();
       await loadAll();
     } catch (err) {
       setError(err?.message || 'Unable to save drive.');
@@ -250,7 +394,7 @@ export default function OfficerDrivesPage() {
         {form.drive_id && (
           <button
             type="button"
-            onClick={() => setForm(EMPTY_FORM)}
+            onClick={resetFormState}
             className="w-fit rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             New Drive Form
@@ -359,9 +503,64 @@ export default function OfficerDrivesPage() {
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-3">
-          <h2 className="text-base font-semibold text-slate-900">
-            {form.drive_id ? 'Edit Drive' : 'Create Draft Drive'}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              {form.drive_id ? 'Edit Drive' : 'Create Draft Drive'}
+            </h2>
+            {form.pdf_s3_key && (
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                PDF attached
+              </span>
+            )}
+          </div>
+
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-800">
+                  Company PDF Auto-Fill (Draft Rules)
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  Upload a digital company JD PDF (max 5 MB) to pre-fill draft criteria for review.
+                </p>
+              </div>
+              <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-100">
+                <FileUp className="h-3.5 w-3.5 text-indigo-700" />
+                <span>{extracting ? 'Extracting rules...' : 'Upload JD PDF'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  disabled={extracting}
+                  onChange={handlePdfUploadAndExtract}
+                  aria-label="Upload Company JD PDF"
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {extractError && (
+              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                <span>{extractError}</span>
+              </div>
+            )}
+
+            {extractNotice && (
+              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span>{extractNotice}</span>
+              </div>
+            )}
+
+            {extractWarnings.length > 0 && (
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-amber-800">
+                {extractWarnings.map((w, idx) => (
+                  <li key={idx}>{w}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+
           <form onSubmit={handleSave} className="mt-4 space-y-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -692,6 +891,87 @@ export default function OfficerDrivesPage() {
                   </option>
                 ))}
               </datalist>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                    What-If Eligibility Simulator
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Preview how many verified students qualify under these rules without saving.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSimulate}
+                  disabled={simulating}
+                  className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>{simulating ? 'Simulating...' : 'Run What-If Simulation'}</span>
+                </button>
+              </div>
+
+              {simError && (
+                <div className="mt-3 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                  <span>{simError}</span>
+                </div>
+              )}
+
+              {simResult && (
+                <div className="mt-3 space-y-2.5 border-t border-slate-200 pt-3">
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <p className="text-[11px] text-slate-500">Eligible Verified</p>
+                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
+                        {simResult.simulated_eligible_count} / {simResult.total_verified_students}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <p className="text-[11px] text-slate-500">Baseline Eligible</p>
+                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
+                        {simResult.baseline_eligible_count}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <p className="text-[11px] text-slate-500">Impact Delta</p>
+                      <p
+                        className={`mt-0.5 text-sm font-semibold tabular-nums ${
+                          simResult.delta > 0
+                            ? 'text-emerald-700'
+                            : simResult.delta < 0
+                            ? 'text-rose-700'
+                            : 'text-slate-700'
+                        }`}
+                      >
+                        {simResult.delta > 0 ? `+${simResult.delta}` : simResult.delta}
+                      </p>
+                    </div>
+                  </div>
+
+                  {Object.keys(simResult.branch_breakdown || {}).length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      0 verified students qualify under these rules.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {Object.entries(simResult.branch_breakdown)
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([branch, count]) => (
+                          <span
+                            key={branch}
+                            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 tabular-nums"
+                          >
+                            {branch}: {count}
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end">
