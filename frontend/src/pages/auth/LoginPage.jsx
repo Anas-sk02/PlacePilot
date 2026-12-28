@@ -23,7 +23,7 @@ export default function LoginPage() {
       if (user.groups.includes('Officer')) {
         navigate('/officer/students', { replace: true });
       } else {
-        navigate('/student/profile', { replace: true });
+        navigate('/student/drives', { replace: true });
       }
     } catch (err) {
       if (err?.code === 'UserNotConfirmedException') {

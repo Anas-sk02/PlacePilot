@@ -1,4 +1,4 @@
-import { GraduationCap, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
+import { Briefcase, ClipboardList, GraduationCap, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import StatusBadge from './StatusBadge';
@@ -13,7 +13,11 @@ export default function AppShell({ children }) {
   const navItems = isOfficer
     ? [{ to: '/officer/students', label: 'Verification Queue', icon: ShieldCheck }]
     : isStudent
-      ? [{ to: '/student/profile', label: 'Profile & Documents', icon: UserCheck }]
+      ? [
+          { to: '/student/drives', label: 'Drives', icon: Briefcase },
+          { to: '/student/applications', label: 'My Applications', icon: ClipboardList },
+          { to: '/student/profile', label: 'Profile', icon: UserCheck },
+        ]
       : [];
 
   return (
@@ -75,6 +79,27 @@ export default function AppShell({ children }) {
             </button>
           </div>
         </div>
+
+        {navItems.length > 0 && (
+          <nav className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 px-4 py-1.5 sm:hidden">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = location.pathname.startsWith(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
+                    active ? 'bg-slate-100 text-slate-900' : 'text-slate-600'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
