@@ -317,3 +317,264 @@ def test_put_drive_updates_draft_and_rejects_invalid_custom_rules(aws_env):
     updated_drive = json.loads(upd["body"])["drive"]
     assert updated_drive["ctc_lpa"] == 14
     assert updated_drive["role"] == "Senior SDE"
+
+
+def _build_text_pdf_bytes(text: str) -> bytes:
+    """Build a minimal valid single-page PDF containing selectable Helvetica text."""
+    escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    stream = f"BT\n/F1 12 Tf\n72 720 Td\n({escaped}) Tj\nET\n".encode("latin-1")
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        (
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
+        ),
+        (
+            f"4 0 obj\n<< /Length {len(stream)} >>\nstream\n".encode("latin-1")
+            + stream
+            + b"endstream\nendobj\n"
+        ),
+        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objects:
+        offsets.append(len(out))
+        out.extend(obj)
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(offsets)}\n".encode("latin-1"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    out.extend(
+        (
+            f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\n"
+            f"startxref\n{xref_pos}\n%%EOF\n"
+        ).encode("latin-1")
+    )
+    return bytes(out)
+
+
+def _build_blank_pdf_bytes() -> bytes:
+    """Build a valid single-page PDF with zero extractable text (scanned PDF simulation)."""
+    import io
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+class _FakeGeminiResponse:
+    def __init__(self, payload: dict):
+        self._data = json.dumps(payload).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+def test_upload_pdf_url_validation_and_presign(aws_env):
+    """Officer gets 300s presigned PDF upload URL and rejects non-PDF or >5MB requests."""
+    bad_type = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/upload-pdf-url",
+            sub="off-1",
+            groups=["Officer"],
+            body={"content_type": "image/png", "file_size": 1024},
+        ),
+        None,
+    )
+    assert bad_type["statusCode"] == 400
+
+    too_big = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/upload-pdf-url",
+            sub="off-1",
+            groups=["Officer"],
+            body={"content_type": "application/pdf", "file_size": 6 * 1024 * 1024},
+        ),
+        None,
+    )
+    assert too_big["statusCode"] == 400
+
+    ok = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/upload-pdf-url",
+            sub="off-1",
+            groups=["Officer"],
+            body={"content_type": "application/pdf", "file_size": 250000},
+        ),
+        None,
+    )
+    assert ok["statusCode"] == 200
+    body = json.loads(ok["body"])
+    assert body["s3_key"].startswith("drive-pdfs/")
+    assert body["s3_key"].endswith(".pdf")
+    assert body["expires_in_seconds"] == 300
+    assert body["upload_url"].startswith("https://")
+
+
+def test_drv_01_extract_rules_returns_draft_without_saving(aws_env, monkeypatch):
+    """DRV-01: Digital PDF extraction uses pypdf + Gemini and returns draft rules without saving a Drive."""
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
+    key = "drive-pdfs/test-jd.pdf"
+    aws_env["s3"].put_object(
+        Bucket="test-documents-bucket",
+        Key=key,
+        Body=_build_text_pdf_bytes("Acme Cloud SDE CTC 12.5 LPA Min CGPA 7.5 CSE IT 2026"),
+        ContentType="application/pdf",
+    )
+
+    gemini_payload = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "text": json.dumps(
+                                {
+                                    "company_name": "Acme Cloud",
+                                    "role": "SDE-1",
+                                    "ctc_lpa": 12.5,
+                                    "location": "Pune",
+                                    "description": "Cloud backend drive",
+                                    "rules": {
+                                        "min_cgpa": 7.5,
+                                        "min_10th_pct": 60,
+                                        "min_12th_pct": 60,
+                                        "max_active_backlogs": 0,
+                                        "allowed_branches": ["CSE", "IT"],
+                                        "allowed_passing_years": [2026],
+                                        "allow_already_placed": True,
+                                        "dream_offer_multiplier": 1.5,
+                                        "any_of": [],
+                                        "custom_rules": [],
+                                    },
+                                    "warnings": ["Verify application deadline manually"],
+                                }
+                            )
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=20: _FakeGeminiResponse(gemini_payload))
+
+    resp = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/extract-rules",
+            sub="off-1",
+            groups=["Officer"],
+            body={"pdf_s3_key": key},
+        ),
+        None,
+    )
+    assert resp["statusCode"] == 200
+    data = json.loads(resp["body"])
+    assert data["extracted"]["company_name"] == "Acme Cloud"
+    assert data["extracted"]["ctc_lpa"] == 12.5
+    assert data["extracted"]["rules"]["allowed_branches"] == ["CSE", "IT"]
+    assert data["warnings"] == ["Verify application deadline manually"]
+
+    # Must NOT auto-create or publish any drive
+    drives_scan = aws_env["dynamodb"].Table("test-Drives").scan()["Items"]
+    assert drives_scan == []
+
+
+def test_drv_02_scanned_pdf_returns_422(aws_env, monkeypatch):
+    """DRV-02: Scanned PDF with zero selectable text returns 422 SCANNED_PDF_NO_TEXT."""
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
+    key = "drive-pdfs/scanned-blank.pdf"
+    aws_env["s3"].put_object(
+        Bucket="test-documents-bucket",
+        Key=key,
+        Body=_build_blank_pdf_bytes(),
+        ContentType="application/pdf",
+    )
+
+    resp = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/extract-rules",
+            sub="off-1",
+            groups=["Officer"],
+            body={"pdf_s3_key": key},
+        ),
+        None,
+    )
+    assert resp["statusCode"] == 422
+    err = json.loads(resp["body"])["error"]
+    assert err["code"] == "SCANNED_PDF_NO_TEXT"
+
+
+def test_drv_06_what_if_simulator_counts_verified_students_only(aws_env):
+    """DRV-06: What-If simulator counts only VERIFIED students, computes delta, and never mutates DB."""
+    _create_verified_student(aws_env, sub="stu-v1", roll_no="22CSE001", cgpa=8.5)
+    _create_verified_student(aws_env, sub="stu-v2", roll_no="22CSE002", cgpa=7.6)
+
+    # Pending student with high CGPA must NOT be counted
+    seed_cognito_student(aws_env, sub="stu-pend", email="pend@college.edu", name="Pending")
+    students_handler(
+        make_api_event(
+            "PUT",
+            "/me",
+            sub="stu-pend",
+            groups=["Student"],
+            body={
+                "roll_no": "22CSE003",
+                "branch": "CSE",
+                "passing_year": 2026,
+                "cgpa": 9.4,
+                "tenth_pct": 95,
+                "twelfth_pct": 95,
+                "active_backlogs": 0,
+                "resume_s3_key": "resumes/stu-pend/r1.pdf",
+                "marksheet_s3_key": "marksheets/stu-pend/m1.pdf",
+            },
+        ),
+        None,
+    )
+
+    baseline = {
+        "min_cgpa": 8.0,
+        "max_active_backlogs": 0,
+        "allowed_branches": ["CSE"],
+        "allowed_passing_years": [2026],
+        "allow_already_placed": True,
+        "dream_offer_multiplier": 1.5,
+    }
+    relaxed = dict(baseline, min_cgpa=7.5)
+
+    sim = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/simulate",
+            sub="off-1",
+            groups=["Officer"],
+            body={"ctc_lpa": 10.0, "rules": relaxed, "baseline_rules": baseline},
+        ),
+        None,
+    )
+    assert sim["statusCode"] == 200
+    body = json.loads(sim["body"])
+    assert body["total_verified_students"] == 2
+    assert body["baseline_eligible_count"] == 1
+    assert body["simulated_eligible_count"] == 2
+    assert body["delta"] == 1
+    assert body["branch_breakdown"] == {"CSE": 2}
+    assert aws_env["dynamodb"].Table("test-Drives").scan()["Items"] == []
+
