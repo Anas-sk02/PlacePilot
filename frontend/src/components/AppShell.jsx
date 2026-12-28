@@ -1,4 +1,13 @@
-import { Briefcase, ClipboardList, GraduationCap, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
+import {
+  BarChart3,
+  Briefcase,
+  ClipboardList,
+  GraduationCap,
+  Layers,
+  LogOut,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import StatusBadge from './StatusBadge';
@@ -11,7 +20,12 @@ export default function AppShell({ children }) {
   const isStudent = user?.groups?.includes('Student') && !isOfficer;
 
   const navItems = isOfficer
-    ? [{ to: '/officer/students', label: 'Verification Queue', icon: ShieldCheck }]
+    ? [
+        { to: '/officer/dashboard', label: 'Dashboard', icon: BarChart3 },
+        { to: '/officer/students', label: 'Verification Queue', icon: ShieldCheck },
+        { to: '/officer/drives', label: 'Drives', icon: Briefcase },
+        { to: '/officer/rounds', label: 'Manage Rounds', icon: Layers },
+      ]
     : isStudent
       ? [
           { to: '/student/drives', label: 'Drives', icon: Briefcase },

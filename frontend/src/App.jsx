@@ -4,6 +4,9 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import LoginPage from './pages/auth/LoginPage';
 import SignupPage from './pages/auth/SignupPage';
 import VerifyOtpPage from './pages/auth/VerifyOtpPage';
+import OfficerDashboardPage from './pages/officer/OfficerDashboardPage';
+import OfficerDrivesPage from './pages/officer/OfficerDrivesPage';
+import OfficerRoundsPage from './pages/officer/OfficerRoundsPage';
 import OfficerStudentsPage from './pages/officer/OfficerStudentsPage';
 import StudentApplicationsPage from './pages/student/StudentApplicationsPage';
 import StudentDrivesPage from './pages/student/StudentDrivesPage';
@@ -19,7 +22,7 @@ function HomeRedirect() {
     );
   }
   if (!user) return <Navigate to="/login" replace />;
-  if (user.groups.includes('Officer')) return <Navigate to="/officer/students" replace />;
+  if (user.groups.includes('Officer')) return <Navigate to="/officer/dashboard" replace />;
   return <Navigate to="/student/drives" replace />;
 }
 
@@ -75,10 +78,34 @@ export function AppRoutes() {
         }
       />
       <Route
+        path="/officer/dashboard"
+        element={
+          <RoleRoute allowedRole="Officer">
+            <OfficerDashboardPage />
+          </RoleRoute>
+        }
+      />
+      <Route
         path="/officer/students"
         element={
           <RoleRoute allowedRole="Officer">
             <OfficerStudentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/officer/drives"
+        element={
+          <RoleRoute allowedRole="Officer">
+            <OfficerDrivesPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/officer/rounds"
+        element={
+          <RoleRoute allowedRole="Officer">
+            <OfficerRoundsPage />
           </RoleRoute>
         }
       />

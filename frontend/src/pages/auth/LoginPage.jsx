@@ -21,7 +21,7 @@ export default function LoginPage() {
     try {
       const user = await login(email, password);
       if (user.groups.includes('Officer')) {
-        navigate('/officer/students', { replace: true });
+        navigate('/officer/dashboard', { replace: true });
       } else {
         navigate('/student/drives', { replace: true });
       }
