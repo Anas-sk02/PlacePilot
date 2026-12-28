@@ -479,3 +479,149 @@ def test_app_08_09_10_11_offer_accept_supersede_and_decline_transactions(aws_env
         None,
     )
     assert apply_d["statusCode"] == 403
+
+
+def test_accept_offer_blocked_when_allow_already_placed_false_and_csv_skips_terminal(aws_env):
+    """Accepting a second SELECTED offer fails 403 if drive has allow_already_placed=false, and bulk CSV skips terminal offers."""
+    _setup_verified_student(aws_env, sub="stu-1", roll_no="22CSE101", cgpa=9.0)
+    drive_1 = _create_published_drive("First Co", ctc_lpa=5.0)
+
+    # Second drive has allow_already_placed = False
+    d2_resp = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives",
+            sub="off-1",
+            groups=["Officer"],
+            body={
+                "company_name": "Unplaced Only Co",
+                "role": "SDE",
+                "ctc_lpa": 15.0,
+                "deadline": _future_iso(),
+                "rules": {
+                    "min_cgpa": 7.0,
+                    "allowed_branches": ["CSE"],
+                    "allow_already_placed": False,
+                    "dream_offer_multiplier": 1.5,
+                },
+            },
+        ),
+        None,
+    )
+    drive_2 = json.loads(d2_resp["body"])["drive"]["drive_id"]
+    drives_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{drive_2}/publish",
+            sub="off-1",
+            groups=["Officer"],
+            body={},
+            path_params={"drive_id": drive_2},
+        ),
+        None,
+    )
+
+    # Student applies to both while unplaced, gets SELECTED in both
+    for did in [drive_1, drive_2]:
+        assert (
+            apps_handler(
+                make_api_event(
+                    "POST",
+                    f"/student/drives/{did}/apply",
+                    sub="stu-1",
+                    groups=["Student"],
+                    body={},
+                    path_params={"drive_id": did},
+                ),
+                None,
+            )["statusCode"]
+            == 201
+        )
+        apps_handler(
+            make_api_event(
+                "POST",
+                f"/officer/drives/{did}/rounds/bulk-csv",
+                sub="off-1",
+                groups=["Officer"],
+                body={"csv_content": "roll_no,round,result,remarks\n22CSE101,Final,SELECTED,OK"},
+                path_params={"drive_id": did},
+            ),
+            None,
+        )
+
+    # Accept drive_1
+    assert (
+        apps_handler(
+            make_api_event(
+                "POST",
+                f"/student/applications/{drive_1}/accept-offer",
+                sub="stu-1",
+                groups=["Student"],
+                body={},
+                path_params={"drive_id": drive_1},
+            ),
+            None,
+        )["statusCode"]
+        == 200
+    )
+
+    # GET /student/applications flags drive_2 as un-acceptable
+    my_apps = json.loads(
+        apps_handler(
+            make_api_event("GET", "/student/applications", sub="stu-1", groups=["Student"]),
+            None,
+        )["body"]
+    )["applications"]
+    d2_app = next(a for a in my_apps if a["drive_id"] == drive_2)
+    assert d2_app["can_accept_offer"] is False
+    assert "unplaced" in d2_app["accept_block_reason"].lower()
+
+    # POST accept-offer on drive_2 returns 403 ALREADY_PLACED_BLOCKED
+    blocked = apps_handler(
+        make_api_event(
+            "POST",
+            f"/student/applications/{drive_2}/accept-offer",
+            sub="stu-1",
+            groups=["Student"],
+            body={},
+            path_params={"drive_id": drive_2},
+        ),
+        None,
+    )
+    assert blocked["statusCode"] == 403
+    assert json.loads(blocked["body"])["error"]["code"] == "ALREADY_PLACED_BLOCKED"
+
+    # Bulk CSV on drive_1 skips OFFER_ACCEPTED without overwriting
+    csv_skip = apps_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{drive_1}/rounds/bulk-csv",
+            sub="off-1",
+            groups=["Officer"],
+            body={"csv_content": "roll_no,round,result,remarks\n22CSE101,Final,REJECTED,Oops"},
+            path_params={"drive_id": drive_1},
+        ),
+        None,
+    )
+    assert csv_skip["statusCode"] == 200
+    assert json.loads(csv_skip["body"])["skipped_count"] == 1
+    assert (
+        aws_env["dynamodb"].Table("test-Applications").get_item(
+            Key={"drive_id": drive_1, "student_id": "stu-1"}
+        )["Item"]["status"]
+        == "OFFER_ACCEPTED"
+    )
+
+    # Invalid CSV header returns 400
+    bad_csv = apps_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{drive_1}/rounds/bulk-csv",
+            sub="off-1",
+            groups=["Officer"],
+            body={"csv_content": "email,round\na@b.com,HR"},
+            path_params={"drive_id": drive_1},
+        ),
+        None,
+    )
+    assert bad_csv["statusCode"] == 400

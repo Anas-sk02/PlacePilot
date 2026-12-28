@@ -238,3 +238,27 @@ def test_re_14_dream_offer_decimal_boundary_passes():
     ok, req, _ = check_dream_offer_threshold(Decimal("7.0"), 10.5, 1.5)
     assert ok is True
     assert req == Decimal("10.50")
+
+
+def test_custom_rule_bool_not_confused_with_int_in_operator():
+    """Python bool True must never match integer 1 inside custom_rules 'in' list."""
+    student = _verified_student(custom_attributes={"flag": True})
+    rules = _base_rules(
+        custom_rules=[{"field": "flag", "op": "in", "value": [1, 2], "label": "Numeric flag"}]
+    )
+    res = evaluate_eligibility(student, rules, 10.0)
+    assert res["status"] == "NOT_ELIGIBLE"
+
+
+def test_any_of_custom_rule_missing_triggers_information_required():
+    """Missing custom_attributes field referenced only inside any_of triggers INFORMATION_REQUIRED."""
+    student = _verified_student(custom_attributes={})
+    rules = _base_rules(
+        any_of=[
+            {"min_cgpa": Decimal("9.0")},
+            {"custom_rules": [{"field": "gate_score", "op": ">=", "value": 600, "label": "GATE >= 600"}]},
+        ]
+    )
+    res = evaluate_eligibility(student, rules, 10.0)
+    assert res["status"] == "INFORMATION_REQUIRED"
+    assert "gate_score" in res["reasons"][0]

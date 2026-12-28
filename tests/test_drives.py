@@ -277,3 +277,43 @@ def test_drive_validation_and_rbac_and_student_ineligible_reasons(aws_env):
     assert len(stu_drives) == 1
     assert stu_drives[0]["eligibility"]["status"] == "NOT_ELIGIBLE"
     assert any("CGPA" in r for r in stu_drives[0]["eligibility"]["reasons"])
+
+
+def test_put_drive_updates_draft_and_rejects_invalid_custom_rules(aws_env):
+    """Officer can edit DRAFT/PUBLISHED drives and invalid custom_rules ops return 400."""
+    bad_op = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives",
+            sub="off-1",
+            groups=["Officer"],
+            body=_drive_payload(
+                rules={"custom_rules": [{"field": "gap_years", "op": "INVALID", "value": 1}]}
+            ),
+        ),
+        None,
+    )
+    assert bad_op["statusCode"] == 400
+
+    drive_id = json.loads(
+        drives_handler(
+            make_api_event("POST", "/officer/drives", sub="off-1", groups=["Officer"], body=_drive_payload()),
+            None,
+        )["body"]
+    )["drive"]["drive_id"]
+
+    upd = drives_handler(
+        make_api_event(
+            "PUT",
+            f"/officer/drives/{drive_id}",
+            sub="off-1",
+            groups=["Officer"],
+            body=_drive_payload(ctc_lpa=14.0, role="Senior SDE"),
+            path_params={"drive_id": drive_id},
+        ),
+        None,
+    )
+    assert upd["statusCode"] == 200
+    updated_drive = json.loads(upd["body"])["drive"]
+    assert updated_drive["ctc_lpa"] == 14
+    assert updated_drive["role"] == "Senior SDE"

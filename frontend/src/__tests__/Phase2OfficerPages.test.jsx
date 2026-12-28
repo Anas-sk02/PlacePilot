@@ -143,4 +143,35 @@ describe('Phase 2 Officer Portals', () => {
     expect(screen.getByText('22CSE999')).toBeInTheDocument();
     expect(screen.getByText('22CSE102')).toBeInTheDocument();
   });
+
+  it('filters drives by status tab on OfficerDrivesPage', async () => {
+    const user = userEvent.setup();
+    apiRequest.mockImplementation(async (path) => {
+      if (path === '/officer/drives') {
+        return {
+          drives: [
+            { drive_id: 'd-1', company_name: 'Draft Co', role: 'SDE', ctc_lpa: 8, status: 'DRAFT', rules: {} },
+            { drive_id: 'd-2', company_name: 'Live Co', role: 'SDE', ctc_lpa: 12, status: 'PUBLISHED', rules: {} },
+          ],
+        };
+      }
+      if (path === '/officer/custom-fields') return { custom_fields: [] };
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialUser={OFFICER_USER}>
+          <OfficerDrivesPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Draft Co')).toBeInTheDocument();
+    expect(screen.getByText('Live Co')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'PUBLISHED' }));
+    expect(screen.queryByText('Draft Co')).not.toBeInTheDocument();
+    expect(screen.getByText('Live Co')).toBeInTheDocument();
+  });
 });

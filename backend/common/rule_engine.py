@@ -105,7 +105,9 @@ def _evaluate_custom_rule(actual: Any, rule: dict[str, Any]) -> str | None:
     if op == "in":
         if not isinstance(target, list):
             return f"{label} (current value: {actual})"
-        if isinstance(actual, str):
+        if isinstance(actual, bool):
+            ok = any(isinstance(item, bool) and item is actual for item in target)
+        elif isinstance(actual, str):
             norm_actual = actual.strip().lower()
             ok = any(isinstance(item, str) and item.strip().lower() == norm_actual for item in target)
         else:
@@ -113,7 +115,7 @@ def _evaluate_custom_rule(actual: Any, rule: dict[str, Any]) -> str | None:
             if actual_dec is not None:
                 ok = any(_to_decimal(item) == actual_dec for item in target)
             else:
-                ok = actual in target
+                ok = any(not isinstance(item, bool) and item == actual for item in target)
         return None if ok else f"{label} (current value: {actual})"
 
     return f"{label} (unsupported operator: {op})"

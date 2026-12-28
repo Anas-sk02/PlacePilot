@@ -203,3 +203,80 @@ def test_dash_02_computes_queue_rejections_trend_and_conversion_rates(aws_env):
             "conversion_pct": 50.0,
         }
     ]
+
+
+def test_dash_counts_passed_then_rejected_in_shortlisted_funnel(aws_env):
+    """A student who passed Round 1 and was rejected in Round 2 still counts toward shortlisted funnel."""
+    _make_student(aws_env, "stu-1", "22CSE101", verify=True)
+    d1 = json.loads(
+        drives_handler(
+            make_api_event(
+                "POST",
+                "/officer/drives",
+                sub="off-1",
+                groups=["Officer"],
+                body={
+                    "company_name": "Funnel Co",
+                    "role": "SDE",
+                    "ctc_lpa": 11.0,
+                    "deadline": _future_iso(),
+                    "rules": {"min_cgpa": 7.0},
+                },
+            ),
+            None,
+        )["body"]
+    )["drive"]["drive_id"]
+    drives_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{d1}/publish",
+            sub="off-1",
+            groups=["Officer"],
+            body={},
+            path_params={"drive_id": d1},
+        ),
+        None,
+    )
+    apps_handler(
+        make_api_event(
+            "POST",
+            f"/student/drives/{d1}/apply",
+            sub="stu-1",
+            groups=["Student"],
+            body={},
+            path_params={"drive_id": d1},
+        ),
+        None,
+    )
+    apps_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{d1}/rounds/bulk-csv",
+            sub="off-1",
+            groups=["Officer"],
+            body={"csv_content": "roll_no,round,result,remarks\n22CSE101,Online Test,PASSED,OK"},
+            path_params={"drive_id": d1},
+        ),
+        None,
+    )
+    apps_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{d1}/rounds/bulk-csv",
+            sub="off-1",
+            groups=["Officer"],
+            body={"csv_content": "roll_no,round,result,remarks\n22CSE101,Tech Round,REJECTED,No"},
+            path_params={"drive_id": d1},
+        ),
+        None,
+    )
+
+    data = json.loads(
+        dashboard_handler(
+            make_api_event("GET", "/officer/dashboard", sub="off-1", groups=["Officer"]),
+            None,
+        )["body"]
+    )
+    assert data["round_wise_rejections"] == [{"round": "Tech Round", "rejected_count": 1}]
+    assert data["company_wise_trend"][0]["shortlisted"] == 1
+    assert data["company_wise_trend"][0]["selected"] == 0

@@ -43,6 +43,7 @@ function parseList(str) {
 export default function OfficerDrivesPage() {
   const { user } = useAuth();
   const [drives, setDrives] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [customFields, setCustomFields] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
@@ -141,6 +142,11 @@ export default function OfficerDrivesPage() {
       })
       .filter((g) => Object.keys(g).length > 0);
 
+    const parsedYears = parseList(form.allowed_passing_years).map((y) => Number(y));
+    if (parsedYears.some((y) => !Number.isInteger(y) || y < 2000 || y > 2100)) {
+      throw new Error('Allowed passing years must be valid 4-digit integer years (e.g. 2026).');
+    }
+
     return {
       company_name: form.company_name.trim(),
       role: form.role.trim(),
@@ -155,7 +161,7 @@ export default function OfficerDrivesPage() {
         max_active_backlogs:
           form.max_active_backlogs !== '' ? Number(form.max_active_backlogs) : null,
         allowed_branches: parseList(form.allowed_branches).map((b) => b.toUpperCase()),
-        allowed_passing_years: parseList(form.allowed_passing_years).map((y) => Number(y)),
+        allowed_passing_years: parsedYears,
         allow_already_placed: form.allow_already_placed,
         dream_offer_multiplier: Number(form.dream_offer_multiplier || 1.5),
         any_of: anyOfPayload,
@@ -268,18 +274,40 @@ export default function OfficerDrivesPage() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <section className="space-y-3 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-slate-900">Configured Drives</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900">Configured Drives</h2>
+            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+              {['ALL', 'DRAFT', 'PUBLISHED', 'CLOSED'].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setStatusFilter(tab)}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                    statusFilter === tab
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          </div>
           {loading ? (
             <div className="space-y-3">
               <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
               <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
             </div>
-          ) : drives.length === 0 ? (
+          ) : drives.filter((d) => statusFilter === 'ALL' || d.status === statusFilter).length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-              No drives created yet. Use the rule builder form to create your first draft drive.
+              {drives.length === 0
+                ? 'No drives created yet. Use the rule builder form to create your first draft drive.'
+                : `No ${statusFilter} drives found.`}
             </div>
           ) : (
-            drives.map((d) => (
+            drives
+              .filter((d) => statusFilter === 'ALL' || d.status === statusFilter)
+              .map((d) => (
               <div
                 key={d.drive_id}
                 className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
@@ -518,8 +546,9 @@ export default function OfficerDrivesPage() {
                     placeholder="Min CGPA"
                     value={grp.min_cgpa}
                     onChange={(e) => {
-                      const next = [...form.any_of];
-                      next[idx].min_cgpa = e.target.value;
+                      const next = form.any_of.map((item, i) =>
+                        i === idx ? { ...item, min_cgpa: e.target.value } : item
+                      );
                       setForm({ ...form, any_of: next });
                     }}
                     className="rounded border border-slate-300 px-2 py-1 text-xs"
@@ -530,8 +559,9 @@ export default function OfficerDrivesPage() {
                     placeholder="Min 10th %"
                     value={grp.min_10th_pct}
                     onChange={(e) => {
-                      const next = [...form.any_of];
-                      next[idx].min_10th_pct = e.target.value;
+                      const next = form.any_of.map((item, i) =>
+                        i === idx ? { ...item, min_10th_pct: e.target.value } : item
+                      );
                       setForm({ ...form, any_of: next });
                     }}
                     className="rounded border border-slate-300 px-2 py-1 text-xs"
@@ -542,8 +572,9 @@ export default function OfficerDrivesPage() {
                     placeholder="Min 12th %"
                     value={grp.min_12th_pct}
                     onChange={(e) => {
-                      const next = [...form.any_of];
-                      next[idx].min_12th_pct = e.target.value;
+                      const next = form.any_of.map((item, i) =>
+                        i === idx ? { ...item, min_12th_pct: e.target.value } : item
+                      );
                       setForm({ ...form, any_of: next });
                     }}
                     className="rounded border border-slate-300 px-2 py-1 text-xs"
@@ -593,8 +624,9 @@ export default function OfficerDrivesPage() {
                     placeholder="field_key"
                     value={cr.field}
                     onChange={(e) => {
-                      const next = [...form.custom_rules];
-                      next[idx].field = e.target.value;
+                      const next = form.custom_rules.map((item, i) =>
+                        i === idx ? { ...item, field: e.target.value } : item
+                      );
                       setForm({ ...form, custom_rules: next });
                     }}
                     className="rounded border border-slate-300 px-2 py-1 font-mono text-xs"
@@ -602,8 +634,9 @@ export default function OfficerDrivesPage() {
                   <select
                     value={cr.op}
                     onChange={(e) => {
-                      const next = [...form.custom_rules];
-                      next[idx].op = e.target.value;
+                      const next = form.custom_rules.map((item, i) =>
+                        i === idx ? { ...item, op: e.target.value } : item
+                      );
                       setForm({ ...form, custom_rules: next });
                     }}
                     className="rounded border border-slate-300 px-2 py-1 text-xs"
@@ -619,8 +652,9 @@ export default function OfficerDrivesPage() {
                     placeholder="Value"
                     value={cr.value}
                     onChange={(e) => {
-                      const next = [...form.custom_rules];
-                      next[idx].value = e.target.value;
+                      const next = form.custom_rules.map((item, i) =>
+                        i === idx ? { ...item, value: e.target.value } : item
+                      );
                       setForm({ ...form, custom_rules: next });
                     }}
                     className="rounded border border-slate-300 px-2 py-1 text-xs"
@@ -630,8 +664,9 @@ export default function OfficerDrivesPage() {
                     placeholder="Reason label"
                     value={cr.label}
                     onChange={(e) => {
-                      const next = [...form.custom_rules];
-                      next[idx].label = e.target.value;
+                      const next = form.custom_rules.map((item, i) =>
+                        i === idx ? { ...item, label: e.target.value } : item
+                      );
                       setForm({ ...form, custom_rules: next });
                     }}
                     className="rounded border border-slate-300 px-2 py-1 text-xs"

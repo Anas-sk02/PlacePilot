@@ -288,31 +288,37 @@ def handle_put_officer_drive(event: dict[str, Any], drive_id: str) -> dict[str, 
     validated = _validate_drive_payload(body)
     now = utc_now_iso()
 
-    drives_table.update_item(
-        Key={"drive_id": drive_id},
-        UpdateExpression=(
-            "SET company_name = :cn, #rl = :rl, ctc_lpa = :ctc, #loc = :loc, "
-            "description = :desc, deadline = :dl, pdf_s3_key = :pdf, rules = :rules, updated_at = :ua"
-        ),
-        ConditionExpression="#st <> :closed",
-        ExpressionAttributeNames={
-            "#rl": "role",
-            "#loc": "location",
-            "#st": "status",
-        },
-        ExpressionAttributeValues={
-            ":cn": validated["company_name"],
-            ":rl": validated["role"],
-            ":ctc": validated["ctc_lpa"],
-            ":loc": validated["location"],
-            ":desc": validated["description"],
-            ":dl": validated["deadline"],
-            ":pdf": validated["pdf_s3_key"],
-            ":rules": validated["rules"],
-            ":ua": now,
-            ":closed": "CLOSED",
-        },
-    )
+    try:
+        drives_table.update_item(
+            Key={"drive_id": drive_id},
+            UpdateExpression=(
+                "SET company_name = :cn, #rl = :rl, ctc_lpa = :ctc, #loc = :loc, "
+                "description = :desc, deadline = :dl, pdf_s3_key = :pdf, #rules = :rules, updated_at = :ua"
+            ),
+            ConditionExpression="#st <> :closed",
+            ExpressionAttributeNames={
+                "#rl": "role",
+                "#loc": "location",
+                "#rules": "rules",
+                "#st": "status",
+            },
+            ExpressionAttributeValues={
+                ":cn": validated["company_name"],
+                ":rl": validated["role"],
+                ":ctc": validated["ctc_lpa"],
+                ":loc": validated["location"],
+                ":desc": validated["description"],
+                ":dl": validated["deadline"],
+                ":pdf": validated["pdf_s3_key"],
+                ":rules": validated["rules"],
+                ":ua": now,
+                ":closed": "CLOSED",
+            },
+        )
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return error_response(409, "DRIVE_CLOSED", "Closed drives cannot be edited.")
+        raise
 
     updated = drives_table.get_item(Key={"drive_id": drive_id}).get("Item")
     return json_response(200, {"drive": updated})

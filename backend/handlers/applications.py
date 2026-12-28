@@ -55,11 +55,10 @@ def _sanitize_remarks(raw: str | None) -> str:
     return cleaned
 
 
-def _get_drive_multiplier(drive: dict[str, Any] | None, app: dict[str, Any]) -> Any:
+def _get_drive_rules(drive: dict[str, Any] | None, app: dict[str, Any]) -> dict[str, Any]:
     if drive and isinstance(drive.get("rules"), dict):
-        return drive["rules"].get("dream_offer_multiplier", 1.5)
-    snapshot_rules = (app.get("snapshot") or {}).get("rules") or {}
-    return snapshot_rules.get("dream_offer_multiplier", 1.5)
+        return drive["rules"]
+    return (app.get("snapshot") or {}).get("rules") or {}
 
 
 # ---------------------------------------------------------------------------
@@ -199,15 +198,20 @@ def handle_get_student_applications(event: dict[str, Any]) -> dict[str, Any]:
             can_decline = True
             if active_drive_id and active_drive_id != app["drive_id"]:
                 drive = drives_table.get_item(Key={"drive_id": app["drive_id"]}).get("Item")
-                mult = _get_drive_multiplier(drive, app)
-                new_ctc = drive.get("ctc_lpa") if drive else app.get("ctc_lpa")
-                passes, req_ctc, _ = check_dream_offer_threshold(highest_ctc, new_ctc, mult)
-                if passes:
-                    can_accept = True
+                rules = _get_drive_rules(drive, app)
+                if rules.get("allow_already_placed", True) is False:
+                    can_accept = False
+                    accept_block_reason = "Drive is restricted to unplaced students only"
                 else:
-                    accept_block_reason = (
-                        f"Dream-Offer policy requires CTC >= {req_ctc} LPA ({mult}x current {highest_ctc} LPA)"
-                    )
+                    mult = rules.get("dream_offer_multiplier", 1.5)
+                    new_ctc = drive.get("ctc_lpa") if drive else app.get("ctc_lpa")
+                    passes, req_ctc, _ = check_dream_offer_threshold(highest_ctc, new_ctc, mult)
+                    if passes:
+                        can_accept = True
+                    else:
+                        accept_block_reason = (
+                            f"Dream-Offer policy requires CTC >= {req_ctc} LPA ({mult}x current {highest_ctc} LPA)"
+                        )
             else:
                 can_accept = True
 
@@ -252,10 +256,17 @@ def handle_accept_offer(event: dict[str, Any], drive_id: str) -> dict[str, Any]:
 
     drive = get_table("DRIVES_TABLE").get_item(Key={"drive_id": drive_id}).get("Item")
     new_ctc = drive.get("ctc_lpa") if drive else app.get("ctc_lpa")
-    mult = _get_drive_multiplier(drive, app)
+    rules = _get_drive_rules(drive, app)
+    mult = rules.get("dream_offer_multiplier", 1.5)
     old_drive_id = student.get("active_accepted_drive_id")
 
     if old_drive_id and old_drive_id != drive_id:
+        if rules.get("allow_already_placed", True) is False:
+            return error_response(
+                403,
+                "ALREADY_PLACED_BLOCKED",
+                "This drive does not allow accepting an offer after you are already placed.",
+            )
         highest_ctc = student.get("highest_ctc_lpa") or Decimal("0")
         passes, req_ctc, new_ctc_dec = check_dream_offer_threshold(highest_ctc, new_ctc, mult)
         if not passes:
@@ -550,23 +561,33 @@ def handle_bulk_csv_rounds(event: dict[str, Any], drive_id: str) -> dict[str, An
             "updated_by": officer_id,
             "updated_at": now,
         }
-        apps_table.update_item(
-            Key={"drive_id": drive_id, "student_id": student_id},
-            UpdateExpression=(
-                "SET #st = :st, current_round = :cr, "
-                "round_history = list_append(if_not_exists(round_history, :empty), :entry), "
-                "updated_at = :ua"
-            ),
-            ExpressionAttributeNames={"#st": "status"},
-            ExpressionAttributeValues={
-                ":st": status_after,
-                ":cr": round_name,
-                ":empty": [],
-                ":entry": [history_entry],
-                ":ua": now,
-            },
-        )
-        updated_count += 1
+        try:
+            apps_table.update_item(
+                Key={"drive_id": drive_id, "student_id": student_id},
+                UpdateExpression=(
+                    "SET #st = :st, current_round = :cr, "
+                    "round_history = list_append(if_not_exists(round_history, :empty), :entry), "
+                    "updated_at = :ua"
+                ),
+                ConditionExpression="#st <> :acc AND #st <> :sup AND #st <> :dec",
+                ExpressionAttributeNames={"#st": "status"},
+                ExpressionAttributeValues={
+                    ":st": status_after,
+                    ":cr": round_name,
+                    ":empty": [],
+                    ":entry": [history_entry],
+                    ":ua": now,
+                    ":acc": "OFFER_ACCEPTED",
+                    ":sup": "SUPERSEDED",
+                    ":dec": "DECLINED",
+                },
+            )
+            updated_count += 1
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                skipped_count += 1
+            else:
+                raise
 
     write_audit(
         entity_id=drive_id,
