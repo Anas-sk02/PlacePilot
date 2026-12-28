@@ -14,6 +14,7 @@ from boto3.dynamodb.types import TypeSerializer
 PRESIGNED_EXPIRY_SECONDS = 300
 MAX_PDF_BYTES = 5 * 1024 * 1024
 _SERIALIZER = TypeSerializer()
+_SSM_CACHE: dict[str, str] = {}
 
 
 def utc_now_iso() -> str:
@@ -37,6 +38,24 @@ def get_dynamodb_client():
 
 def get_s3_client():
     return boto3.client("s3")
+
+
+def get_secret_param(env_name: str, ssm_suffix: str, decrypt: bool = True) -> str:
+    """Read config from env first (tests/local), falling back to SSM Parameter Store."""
+    env_val = os.environ.get(env_name)
+    if env_val:
+        return env_val
+
+    prefix = os.environ.get("SSM_PREFIX", "/placement-tracker").rstrip("/")
+    param_name = f"{prefix}/{ssm_suffix}"
+    if param_name in _SSM_CACHE:
+        return _SSM_CACHE[param_name]
+
+    ssm = boto3.client("ssm")
+    resp = ssm.get_parameter(Name=param_name, WithDecryption=decrypt)
+    value = resp["Parameter"]["Value"]
+    _SSM_CACHE[param_name] = value
+    return value
 
 
 def get_table(env_var: str):

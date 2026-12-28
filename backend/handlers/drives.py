@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -20,6 +21,10 @@ from common.auth import (
     require_student,
 )
 from common.db import (
+    MAX_PDF_BYTES,
+    PRESIGNED_EXPIRY_SECONDS,
+    create_presigned_put_url,
+    get_s3_client,
     get_table,
     parse_iso_utc,
     query_all,
@@ -27,6 +32,12 @@ from common.db import (
     to_dynamo_value,
     utc_now_iso,
     write_audit,
+)
+from common.pdf_extractor import (
+    ExtractionFailedError,
+    ScannedPdfError,
+    extract_draft_rules_with_gemini,
+    extract_text_from_pdf_bytes,
 )
 from common.rule_engine import evaluate_eligibility
 
@@ -432,6 +443,203 @@ def handle_close_drive(event: dict[str, Any], drive_id: str) -> dict[str, Any]:
     )
 
 
+def handle_upload_pdf_url(event: dict[str, Any]) -> dict[str, Any]:
+    require_officer(event)
+    body = parse_json_body(event)
+    content_type = body.get("content_type")
+    file_size = body.get("file_size")
+
+    if content_type != "application/pdf":
+        raise AuthError(400, "VALIDATION_ERROR", "content_type must be 'application/pdf'.")
+    if file_size is not None:
+        if isinstance(file_size, bool) or not isinstance(file_size, int) or file_size < 1 or file_size > MAX_PDF_BYTES:
+            raise AuthError(
+                400,
+                "VALIDATION_ERROR",
+                f"file_size must be between 1 and {MAX_PDF_BYTES} bytes.",
+            )
+
+    s3_key = f"drive-pdfs/{uuid.uuid4().hex}.pdf"
+    upload_url = create_presigned_put_url(
+        s3_key,
+        content_type="application/pdf",
+        content_length=file_size,
+        expires_in=PRESIGNED_EXPIRY_SECONDS,
+    )
+    return json_response(
+        200,
+        {
+            "upload_url": upload_url,
+            "s3_key": s3_key,
+            "expires_in_seconds": PRESIGNED_EXPIRY_SECONDS,
+        },
+    )
+
+
+def _coerce_custom_rule_value(
+    raw_val: Any,
+    op: str,
+    field_key: str,
+    field_map: dict[str, dict[str, Any]],
+) -> Any:
+    if op == "in" and isinstance(raw_val, str):
+        return [item.strip() for item in raw_val.split(",") if item.strip()]
+    cf = field_map.get(field_key)
+    if cf and cf.get("field_type") == "boolean" and isinstance(raw_val, str):
+        return raw_val.strip().lower() == "true"
+    if cf and cf.get("field_type") == "number" and isinstance(raw_val, str):
+        try:
+            return Decimal(raw_val.strip())
+        except InvalidOperation:
+            return raw_val
+    return raw_val
+
+
+def handle_extract_rules(event: dict[str, Any]) -> dict[str, Any]:
+    require_officer(event)
+    body = parse_json_body(event)
+    pdf_s3_key = body.get("pdf_s3_key")
+
+    if (
+        not isinstance(pdf_s3_key, str)
+        or not pdf_s3_key.strip().startswith("drive-pdfs/")
+        or not pdf_s3_key.strip().endswith(".pdf")
+        or ".." in pdf_s3_key
+    ):
+        raise AuthError(400, "VALIDATION_ERROR", "pdf_s3_key must be a valid drive-pdfs/ PDF key.")
+
+    cleaned_key = pdf_s3_key.strip()
+    bucket = os.environ["DOCUMENTS_BUCKET"]
+    s3 = get_s3_client()
+    try:
+        obj = s3.get_object(Bucket=bucket, Key=cleaned_key)
+        pdf_bytes = obj["Body"].read(MAX_PDF_BYTES + 1)
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code")
+        if code in {"NoSuchKey", "404"}:
+            return error_response(404, "PDF_NOT_FOUND", "Uploaded PDF was not found in storage.")
+        raise
+
+    if len(pdf_bytes) > MAX_PDF_BYTES:
+        raise AuthError(400, "VALIDATION_ERROR", f"PDF exceeds maximum size of {MAX_PDF_BYTES} bytes.")
+
+    try:
+        pdf_text = extract_text_from_pdf_bytes(pdf_bytes)
+    except ScannedPdfError as exc:
+        return error_response(422, "SCANNED_PDF_NO_TEXT", str(exc))
+    except ExtractionFailedError as exc:
+        return error_response(400, "INVALID_PDF", str(exc))
+
+    custom_fields = scan_all(get_table("CUSTOM_FIELDS_TABLE"))
+    field_map = {cf["field_key"]: cf for cf in custom_fields}
+    try:
+        raw_result = extract_draft_rules_with_gemini(pdf_text, custom_fields)
+    except ExtractionFailedError as exc:
+        return error_response(502, "AI_EXTRACTION_FAILED", str(exc))
+
+    warnings = list(raw_result.get("warnings") or [])
+    raw_rules = dict(raw_result.get("rules") or {})
+    filtered_custom: list[dict[str, Any]] = []
+    for cr in raw_rules.get("custom_rules") or []:
+        if not isinstance(cr, dict):
+            continue
+        fk = str(cr.get("field") or "").strip()
+        if fk in field_map:
+            cr_copy = dict(cr)
+            cr_copy["value"] = _coerce_custom_rule_value(cr.get("value"), str(cr.get("op") or ""), fk, field_map)
+            filtered_custom.append(cr_copy)
+        elif fk:
+            warnings.append(f"Ignored undefined custom field '{fk}' suggested by AI.")
+    raw_rules["custom_rules"] = filtered_custom
+
+    try:
+        validated_rules = _validate_rule_group(raw_rules, allow_nested_any_of=True)
+    except AuthError as exc:
+        warnings.append(f"Adjusted invalid AI rule bounds ({exc.message}); review carefully.")
+        validated_rules = _validate_rule_group({}, allow_nested_any_of=True)
+
+    ctc_val = raw_result.get("ctc_lpa")
+    safe_ctc: Decimal | None = None
+    if ctc_val is not None:
+        try:
+            safe_ctc = _validate_decimal(ctc_val, "ctc_lpa", 0.0, None, strict_gt=True)
+        except AuthError:
+            warnings.append("Extracted CTC was invalid; please enter CTC manually.")
+
+    extracted = {
+        "company_name": str(raw_result.get("company_name") or "").strip(),
+        "role": str(raw_result.get("role") or "").strip(),
+        "ctc_lpa": safe_ctc,
+        "location": str(raw_result.get("location") or "").strip(),
+        "description": str(raw_result.get("description") or "").strip(),
+        "rules": validated_rules,
+    }
+    return json_response(200, {"extracted": extracted, "warnings": warnings})
+
+
+def handle_simulate_drive(event: dict[str, Any]) -> dict[str, Any]:
+    require_officer(event)
+    body = parse_json_body(event)
+
+    ctc_dec = _validate_decimal(body.get("ctc_lpa"), "ctc_lpa", 0.0, None, strict_gt=True)
+    sim_rules = _validate_rule_group(body.get("rules") or {}, allow_nested_any_of=True)
+    baseline_raw = body.get("baseline_rules")
+    baseline_rules = (
+        _validate_rule_group(baseline_raw, allow_nested_any_of=True)
+        if baseline_raw is not None
+        else None
+    )
+
+    custom_fields = scan_all(get_table("CUSTOM_FIELDS_TABLE"))
+    required_custom_fields = [cf["field_key"] for cf in custom_fields if cf.get("required")]
+
+    verified_students = query_all(
+        get_table("STUDENTS_TABLE"),
+        IndexName="verification_status-index",
+        KeyConditionExpression=Key("verification_status").eq("VERIFIED"),
+    )
+
+    sim_count = 0
+    base_count = 0
+    branch_breakdown: dict[str, int] = {}
+
+    for student in verified_students:
+        sim_res = evaluate_eligibility(
+            student=student,
+            rules=sim_rules,
+            drive_ctc_lpa=ctc_dec,
+            required_custom_fields=required_custom_fields,
+        )
+        if sim_res["status"] == "ELIGIBLE":
+            sim_count += 1
+            branch = str(student.get("branch") or "UNKNOWN").strip().upper()
+            branch_breakdown[branch] = branch_breakdown.get(branch, 0) + 1
+
+        if baseline_rules is not None:
+            base_res = evaluate_eligibility(
+                student=student,
+                rules=baseline_rules,
+                drive_ctc_lpa=ctc_dec,
+                required_custom_fields=required_custom_fields,
+            )
+            if base_res["status"] == "ELIGIBLE":
+                base_count += 1
+
+    if baseline_rules is None:
+        base_count = sim_count
+
+    return json_response(
+        200,
+        {
+            "total_verified_students": len(verified_students),
+            "simulated_eligible_count": sim_count,
+            "baseline_eligible_count": base_count,
+            "delta": sim_count - base_count,
+            "branch_breakdown": dict(sorted(branch_breakdown.items())),
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # Student Handler
 # ---------------------------------------------------------------------------
@@ -512,6 +720,13 @@ def lambda_handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
 
         if path.startswith("/officer/drives/"):
             parts = [p for p in path.split("/") if p]
+            if method == "POST" and len(parts) == 3:
+                if parts[2] == "upload-pdf-url":
+                    return handle_upload_pdf_url(event)
+                if parts[2] == "extract-rules":
+                    return handle_extract_rules(event)
+                if parts[2] == "simulate":
+                    return handle_simulate_drive(event)
             if method == "PUT" and len(parts) == 3:
                 drive_id = path_params.get("drive_id") or parts[2]
                 return handle_put_officer_drive(event, drive_id)
