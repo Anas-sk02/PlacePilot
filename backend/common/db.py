@@ -42,6 +42,39 @@ def get_table(env_var: str):
     return get_dynamodb_resource().Table(table_name)
 
 
+def scan_all(table: Any) -> list[dict[str, Any]]:
+    """Return all items from a DynamoDB table handling LastEvaluatedKey pagination."""
+    items: list[dict[str, Any]] = []
+    resp = table.scan()
+    items.extend(resp.get("Items", []))
+    while "LastEvaluatedKey" in resp:
+        resp = table.scan(ExclusiveStartKey=resp["LastEvaluatedKey"])
+        items.extend(resp.get("Items", []))
+    return items
+
+
+def query_all(table: Any, **kwargs: Any) -> list[dict[str, Any]]:
+    """Return all items from a DynamoDB query handling LastEvaluatedKey pagination."""
+    items: list[dict[str, Any]] = []
+    resp = table.query(**kwargs)
+    items.extend(resp.get("Items", []))
+    while "LastEvaluatedKey" in resp:
+        resp = table.query(ExclusiveStartKey=resp["LastEvaluatedKey"], **kwargs)
+        items.extend(resp.get("Items", []))
+    return items
+
+
+def parse_iso_utc(value: str) -> datetime:
+    """Parse an ISO-8601 UTC timestamp string (accepting trailing 'Z' or '+00:00')."""
+    normalized = value.strip()
+    if normalized.endswith("Z"):
+        normalized = normalized[:-1] + "+00:00"
+    dt = datetime.fromisoformat(normalized)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def to_dynamo_value(value: Any) -> Any:
     """Recursively convert Python floats into Decimal for DynamoDB storage."""
     if isinstance(value, bool):

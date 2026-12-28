@@ -107,3 +107,19 @@ def require_student(event: dict[str, Any]) -> str:
 def require_officer(event: dict[str, Any]) -> str:
     """Verify caller belongs to Cognito group 'Officer' and return JWT sub."""
     return _require_group(event, "Officer")
+
+
+def parse_json_body(event: dict[str, Any]) -> dict[str, Any]:
+    """Parse API Gateway JSON body into a dict, raising AuthError(400) on invalid input."""
+    raw = event.get("body")
+    if raw is None or raw == "":
+        return {}
+    if not isinstance(raw, str):
+        raise AuthError(400, "INVALID_JSON", "Request body must be a JSON string.")
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise AuthError(400, "INVALID_JSON", f"Malformed JSON body: {exc.msg}") from exc
+    if not isinstance(parsed, dict):
+        raise AuthError(400, "INVALID_JSON", "Request body must be a JSON object.")
+    return parsed

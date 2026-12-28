@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
@@ -14,7 +13,14 @@ from boto3.dynamodb.conditions import Key
 from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 
-from common.auth import AuthError, error_response, json_response, require_officer, require_student
+from common.auth import (
+    AuthError,
+    error_response,
+    json_response,
+    parse_json_body,
+    require_officer,
+    require_student,
+)
 from common.db import (
     MAX_PDF_BYTES,
     PRESIGNED_EXPIRY_SECONDS,
@@ -22,6 +28,8 @@ from common.db import (
     create_presigned_put_url,
     get_dynamodb_client,
     get_table,
+    query_all,
+    scan_all,
     to_dynamo_value,
     utc_audit_timestamp,
     utc_now_iso,
@@ -81,41 +89,6 @@ def _serialize_val(val: Any) -> dict[str, Any]:
     return _SERIALIZER.serialize(to_dynamo_value(val))
 
 
-def _parse_json_body(event: dict[str, Any]) -> dict[str, Any]:
-    raw = event.get("body")
-    if raw is None or raw == "":
-        return {}
-    if not isinstance(raw, str):
-        raise AuthError(400, "INVALID_JSON", "Request body must be a JSON string.")
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise AuthError(400, "INVALID_JSON", f"Malformed JSON body: {exc.msg}") from exc
-    if not isinstance(parsed, dict):
-        raise AuthError(400, "INVALID_JSON", "Request body must be a JSON object.")
-    return parsed
-
-
-def _scan_all(table: Any) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-    resp = table.scan()
-    items.extend(resp.get("Items", []))
-    while "LastEvaluatedKey" in resp:
-        resp = table.scan(ExclusiveStartKey=resp["LastEvaluatedKey"])
-        items.extend(resp.get("Items", []))
-    return items
-
-
-def _query_all(table: Any, **kwargs: Any) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-    resp = table.query(**kwargs)
-    items.extend(resp.get("Items", []))
-    while "LastEvaluatedKey" in resp:
-        resp = table.query(ExclusiveStartKey=resp["LastEvaluatedKey"], **kwargs)
-        items.extend(resp.get("Items", []))
-    return items
-
-
 def _validate_decimal(value: Any, field: str, min_val: float, max_val: float) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         raise AuthError(400, "VALIDATION_ERROR", f"{field} must be a number.")
@@ -146,7 +119,7 @@ def _validate_int(value: Any, field: str, min_val: int, max_val: int) -> int:
 
 def _load_custom_fields() -> list[dict[str, Any]]:
     cf_table = get_table("CUSTOM_FIELDS_TABLE")
-    items = _scan_all(cf_table)
+    items = scan_all(cf_table)
     items.sort(key=lambda x: x.get("created_at", ""))
     return items
 
@@ -258,7 +231,7 @@ def handle_get_me(event: dict[str, Any]) -> dict[str, Any]:
 
 def handle_post_me_upload_url(event: dict[str, Any]) -> dict[str, Any]:
     student_id = require_student(event)
-    body = _parse_json_body(event)
+    body = parse_json_body(event)
     file_type = body.get("file_type")
     content_type = body.get("content_type")
     file_size = body.get("file_size")
@@ -321,7 +294,7 @@ def handle_get_me_file_url(event: dict[str, Any]) -> dict[str, Any]:
 
 def handle_put_me(event: dict[str, Any]) -> dict[str, Any]:
     student_id = require_student(event)
-    body = _parse_json_body(event)
+    body = parse_json_body(event)
 
     for key in body:
         if key in PROTECTED_STUDENT_FIELDS:
@@ -590,7 +563,7 @@ def handle_get_custom_fields(event: dict[str, Any]) -> dict[str, Any]:
 
 def handle_post_custom_field(event: dict[str, Any]) -> dict[str, Any]:
     officer_id = require_officer(event)
-    body = _parse_json_body(event)
+    body = parse_json_body(event)
 
     field_key = body.get("field_key")
     label = body.get("label")
@@ -688,9 +661,9 @@ def handle_get_officer_students(event: dict[str, Any]) -> dict[str, Any]:
 
     students_table = get_table("STUDENTS_TABLE")
     if status_filter == "ALL":
-        items = _scan_all(students_table)
+        items = scan_all(students_table)
     else:
-        items = _query_all(
+        items = query_all(
             students_table,
             IndexName="verification_status-index",
             KeyConditionExpression=Key("verification_status").eq(status_filter),
@@ -742,7 +715,7 @@ def handle_post_officer_verify(event: dict[str, Any], student_id: str) -> dict[s
     if not student_id.strip():
         raise AuthError(400, "VALIDATION_ERROR", "student_id is required.")
 
-    body = _parse_json_body(event)
+    body = parse_json_body(event)
     decision = body.get("decision")
     remarks = body.get("remarks")
     if decision not in {"VERIFIED", "REJECTED"}:
@@ -797,7 +770,7 @@ def handle_put_officer_roll_no(event: dict[str, Any], student_id: str) -> dict[s
     if not student_id.strip():
         raise AuthError(400, "VALIDATION_ERROR", "student_id is required.")
 
-    body = _parse_json_body(event)
+    body = parse_json_body(event)
     raw_roll = body.get("roll_no")
     reason = body.get("reason", "")
     if not isinstance(raw_roll, str) or not raw_roll.strip():
