@@ -1,2 +1,1 @@
-# AWS Lambda Python 3.12 runtime already provides boto3/botocore.
-# Runtime packages for Phase 1 Lambdas are intentionally minimal.
+pypdf==5.1.0

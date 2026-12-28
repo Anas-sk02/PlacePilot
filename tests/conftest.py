@@ -24,6 +24,7 @@ def aws_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("CUSTOM_FIELDS_TABLE", "test-CustomFields")
     monkeypatch.setenv("DRIVES_TABLE", "test-Drives")
     monkeypatch.setenv("APPLICATIONS_TABLE", "test-Applications")
+    monkeypatch.setenv("REMINDERS_TABLE", "test-Reminders")
     monkeypatch.setenv("AUDIT_LOG_TABLE", "test-AuditLog")
     monkeypatch.setenv("DOCUMENTS_BUCKET", "test-documents-bucket")
 
@@ -106,6 +107,19 @@ def aws_env(monkeypatch: pytest.MonkeyPatch):
                     ],
                     "Projection": {"ProjectionType": "ALL"},
                 }
+            ],
+            BillingMode="PAY_PER_REQUEST",
+        )
+
+        ddb.create_table(
+            TableName="test-Reminders",
+            KeySchema=[
+                {"AttributeName": "drive_id", "KeyType": "HASH"},
+                {"AttributeName": "student_id", "KeyType": "RANGE"},
+            ],
+            AttributeDefinitions=[
+                {"AttributeName": "drive_id", "AttributeType": "S"},
+                {"AttributeName": "student_id", "AttributeType": "S"},
             ],
             BillingMode="PAY_PER_REQUEST",
         )

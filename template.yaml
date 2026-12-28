@@ -1,12 +1,16 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Placement Drive Tracker — Phase 1 & 2 Serverless Backend (Cognito, Private S3, DynamoDB, HTTP API, Python 3.12 Lambdas)
+Description: Placement Drive Tracker — Full Serverless Backend (Cognito, Private S3, DynamoDB, HTTP API, Python 3.12 Lambdas, EventBridge Cron)
 
 Parameters:
   FrontendOrigin:
     Type: String
     Default: http://localhost:5173
     Description: Deployed AWS Amplify Hosting URL (e.g. https://main.xxxx.amplifyapp.com)
+  SsmPrefix:
+    Type: String
+    Default: /placement-tracker
+    Description: AWS SSM Parameter Store prefix for GEMINI_API_KEY and SMTP credentials
 
 Globals:
   Function:
@@ -21,9 +25,12 @@ Globals:
         CUSTOM_FIELDS_TABLE: !Ref CustomFieldsTable
         DRIVES_TABLE: !Ref DrivesTable
         APPLICATIONS_TABLE: !Ref ApplicationsTable
+        REMINDERS_TABLE: !Ref RemindersTable
         AUDIT_LOG_TABLE: !Ref AuditLogTable
         DOCUMENTS_BUCKET: !Ref DocumentsBucket
         ALLOWED_ORIGIN: !Ref FrontendOrigin
+        SSM_PREFIX: !Ref SsmPrefix
+        GEMINI_MODEL: gemini-2.5-flash
 
 Resources:
   # ---------------------------------------------------------------------------
@@ -162,6 +169,22 @@ Resources:
           Projection:
             ProjectionType: ALL
 
+  RemindersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Reminders"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: drive_id
+          AttributeType: S
+        - AttributeName: student_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: drive_id
+          KeyType: HASH
+        - AttributeName: student_id
+          KeyType: RANGE
+
   RollNumbersTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -227,6 +250,22 @@ Resources:
           Projection:
             ProjectionType: ALL
 
+  RemindersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Reminders"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: drive_id
+          AttributeType: S
+        - AttributeName: student_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: drive_id
+          KeyType: HASH
+        - AttributeName: student_id
+          KeyType: RANGE
+
   ApplicationsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -253,6 +292,22 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+
+  RemindersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Reminders"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: drive_id
+          AttributeType: S
+        - AttributeName: student_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: drive_id
+          KeyType: HASH
+        - AttributeName: student_id
+          KeyType: RANGE
 
   # ---------------------------------------------------------------------------
   # API Gateway (HTTP API v2 + Cognito JWT Authorizer)
@@ -398,6 +453,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: handlers.drives.lambda_handler
+      Timeout: 25
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref DrivesTable
@@ -409,6 +465,13 @@ Resources:
             TableName: !Ref ApplicationsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref AuditLogTable
+        - S3CrudPolicy:
+            BucketName: !Ref DocumentsBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/gemini-api-key"
       Events:
         GetOfficerDrives:
           Type: HttpApi
@@ -421,6 +484,24 @@ Resources:
           Properties:
             ApiId: !Ref PlacementHttpApi
             Path: /officer/drives
+            Method: POST
+        PostOfficerUploadPdfUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/upload-pdf-url
+            Method: POST
+        PostOfficerExtractRules:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/extract-rules
+            Method: POST
+        PostOfficerSimulate:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/simulate
             Method: POST
         PutOfficerDrive:
           Type: HttpApi
@@ -537,6 +618,42 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${DashboardFunction}"
+      RetentionInDays: 14
+
+  ReminderCronFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.reminder_cron.lambda_handler
+      Timeout: 60
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref DrivesTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref StudentsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref CustomFieldsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ApplicationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RemindersTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+                - ssm:GetParameters
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/smtp-*"
+      Events:
+        DailyReminderSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: cron(30 3 * * ? *)
+            Description: Daily 9:00 AM IST deadline reminder check
+            Enabled: true
+
+  ReminderCronLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ReminderCronFunction}"
       RetentionInDays: 14
 
 Outputs:
