@@ -10,7 +10,6 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from boto3.dynamodb.conditions import Key
-from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 
 from common.auth import (
@@ -30,6 +29,8 @@ from common.db import (
     get_table,
     query_all,
     scan_all,
+    serialize_dynamo_item as _serialize_item,
+    serialize_dynamo_val as _serialize_val,
     to_dynamo_value,
     utc_audit_timestamp,
     utc_now_iso,
@@ -78,15 +79,6 @@ VERIFICATION_RESET_FIELDS = {
 FIELD_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
 VALID_CUSTOM_FIELD_TYPES = {"number", "text", "boolean"}
 VALID_VERIFICATION_STATUSES = {"PENDING", "VERIFIED", "REJECTED"}
-_SERIALIZER = TypeSerializer()
-
-
-def _serialize_item(item: dict[str, Any]) -> dict[str, Any]:
-    return {k: _SERIALIZER.serialize(v) for k, v in to_dynamo_value(item).items()}
-
-
-def _serialize_val(val: Any) -> dict[str, Any]:
-    return _SERIALIZER.serialize(to_dynamo_value(val))
 
 
 def _validate_decimal(value: Any, field: str, min_val: float, max_val: float) -> Decimal:

@@ -9,9 +9,11 @@ from decimal import Decimal
 from typing import Any
 
 import boto3
+from boto3.dynamodb.types import TypeSerializer
 
 PRESIGNED_EXPIRY_SECONDS = 300
 MAX_PDF_BYTES = 5 * 1024 * 1024
+_SERIALIZER = TypeSerializer()
 
 
 def utc_now_iso() -> str:
@@ -86,6 +88,16 @@ def to_dynamo_value(value: Any) -> Any:
     if isinstance(value, list):
         return [to_dynamo_value(v) for v in value]
     return value
+
+
+def serialize_dynamo_item(item: dict[str, Any]) -> dict[str, Any]:
+    """Serialize a Python dict into DynamoDB AttributeValue map for TransactWriteItems."""
+    return {k: _SERIALIZER.serialize(v) for k, v in to_dynamo_value(item).items()}
+
+
+def serialize_dynamo_val(val: Any) -> dict[str, Any]:
+    """Serialize a single Python value into a DynamoDB AttributeValue dict."""
+    return _SERIALIZER.serialize(to_dynamo_value(val))
 
 
 def write_audit(
