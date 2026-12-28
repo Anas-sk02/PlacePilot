@@ -1,0 +1,81 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
+import LoginPage from './pages/auth/LoginPage';
+import SignupPage from './pages/auth/SignupPage';
+import VerifyOtpPage from './pages/auth/VerifyOtpPage';
+import OfficerStudentsPage from './pages/officer/OfficerStudentsPage';
+import StudentProfilePage from './pages/student/StudentProfilePage';
+
+function HomeRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+        Loading session...
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.groups.includes('Officer')) return <Navigate to="/officer/students" replace />;
+  return <Navigate to="/student/profile" replace />;
+}
+
+function RoleRoute({ allowedRole, children }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+        Loading session...
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (!user.groups.includes(allowedRole)) {
+    return <HomeRedirect />;
+  }
+  return children;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+      <Route path="/verify-otp" element={<VerifyOtpPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
+      <Route
+        path="/student/profile"
+        element={
+          <RoleRoute allowedRole="Student">
+            <StudentProfilePage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/officer/students"
+        element={
+          <RoleRoute allowedRole="Officer">
+            <OfficerStudentsPage />
+          </RoleRoute>
+        }
+      />
+
+      <Route path="*" element={<HomeRedirect />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

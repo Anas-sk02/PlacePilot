@@ -1,0 +1,114 @@
+"""DynamoDB, S3 presigned URL, and AuditLog helpers."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Any
+
+import boto3
+
+PRESIGNED_EXPIRY_SECONDS = 300
+MAX_PDF_BYTES = 5 * 1024 * 1024
+
+
+def utc_now_iso() -> str:
+    """Return current UTC timestamp in ISO-8601 format."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def utc_audit_timestamp() -> str:
+    """Return collision-safe UTC timestamp for AuditLog sort keys."""
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    return f"{ts}#{uuid.uuid4().hex[:6]}"
+
+
+def get_dynamodb_resource():
+    return boto3.resource("dynamodb")
+
+
+def get_dynamodb_client():
+    return boto3.client("dynamodb")
+
+
+def get_s3_client():
+    return boto3.client("s3")
+
+
+def get_table(env_var: str):
+    table_name = os.environ[env_var]
+    return get_dynamodb_resource().Table(table_name)
+
+
+def to_dynamo_value(value: Any) -> Any:
+    """Recursively convert Python floats into Decimal for DynamoDB storage."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, dict):
+        return {k: to_dynamo_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [to_dynamo_value(v) for v in value]
+    return value
+
+
+def write_audit(
+    entity_id: str,
+    actor_id: str,
+    actor_role: str,
+    action: str,
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Append an immutable entry to the AuditLog DynamoDB table."""
+    audit_table = get_table("AUDIT_LOG_TABLE")
+    audit_table.put_item(
+        Item={
+            "entity_id": entity_id,
+            "timestamp": utc_audit_timestamp(),
+            "actor_id": actor_id,
+            "actor_role": actor_role,
+            "action": action,
+            "details": to_dynamo_value(details or {}),
+        }
+    )
+
+
+def create_presigned_put_url(
+    s3_key: str,
+    content_type: str = "application/pdf",
+    content_length: int | None = None,
+    expires_in: int = PRESIGNED_EXPIRY_SECONDS,
+) -> str:
+    """Generate a short-lived presigned PUT URL for private S3 uploads."""
+    bucket = os.environ["DOCUMENTS_BUCKET"]
+    params: dict[str, Any] = {
+        "Bucket": bucket,
+        "Key": s3_key,
+        "ContentType": content_type,
+    }
+    if content_length is not None:
+        params["ContentLength"] = content_length
+    return get_s3_client().generate_presigned_url(
+        ClientMethod="put_object",
+        Params=params,
+        ExpiresIn=expires_in,
+    )
+
+
+def create_presigned_get_url(
+    s3_key: str,
+    expires_in: int = PRESIGNED_EXPIRY_SECONDS,
+) -> str:
+    """Generate a short-lived presigned GET URL for private S3 document viewing."""
+    bucket = os.environ["DOCUMENTS_BUCKET"]
+    return get_s3_client().generate_presigned_url(
+        ClientMethod="get_object",
+        Params={
+            "Bucket": bucket,
+            "Key": s3_key,
+        },
+        ExpiresIn=expires_in,
+    )

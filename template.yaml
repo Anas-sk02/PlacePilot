@@ -1,0 +1,355 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Placement Drive Tracker — Phase 1 Serverless Backend (Cognito, Private S3, DynamoDB, HTTP API, Python 3.12 Lambdas)
+
+Parameters:
+  FrontendOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: Deployed AWS Amplify Hosting URL (e.g. https://main.xxxx.amplifyapp.com)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    CodeUri: backend/
+    Environment:
+      Variables:
+        STUDENTS_TABLE: !Ref StudentsTable
+        ROLL_NUMBERS_TABLE: !Ref RollNumbersTable
+        CUSTOM_FIELDS_TABLE: !Ref CustomFieldsTable
+        AUDIT_LOG_TABLE: !Ref AuditLogTable
+        DOCUMENTS_BUCKET: !Ref DocumentsBucket
+        ALLOWED_ORIGIN: !Ref FrontendOrigin
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # Amazon Cognito (Student self-signup; Officer admin-provisioned only)
+  # ---------------------------------------------------------------------------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-users"
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+        - Name: name
+          Required: true
+          Mutable: true
+      LambdaConfig:
+        PostConfirmation: !GetAtt PostConfirmationFunction.Arn
+
+  StudentGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Student
+      Description: Self-registered student accounts
+      UserPoolId: !Ref UserPool
+
+  OfficerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Officer
+      Description: Admin-provisioned Placement Officer accounts
+      UserPoolId: !Ref UserPool
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "${AWS::StackName}-web-client"
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      PreventUserExistenceErrors: ENABLED
+
+  PostConfirmationInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt PostConfirmationFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt UserPool.Arn
+
+  # ---------------------------------------------------------------------------
+  # Private S3 Bucket (Resumes, Marksheets, Company PDFs)
+  # ---------------------------------------------------------------------------
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - http://localhost:5173
+              - !Ref FrontendOrigin
+            AllowedMethods:
+              - GET
+              - PUT
+              - HEAD
+            AllowedHeaders:
+              - "*"
+            MaxAge: 3000
+
+  DocumentsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocumentsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnforceTLSOnly
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt DocumentsBucket.Arn
+              - !Sub "${DocumentsBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  # ---------------------------------------------------------------------------
+  # DynamoDB Tables (On-Demand, Phase 1)
+  # ---------------------------------------------------------------------------
+  StudentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Students"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: student_id
+          AttributeType: S
+        - AttributeName: verification_status
+          AttributeType: S
+        - AttributeName: updated_at
+          AttributeType: S
+      KeySchema:
+        - AttributeName: student_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: verification_status-index
+          KeySchema:
+            - AttributeName: verification_status
+              KeyType: HASH
+            - AttributeName: updated_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  RollNumbersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-RollNumbers"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: roll_no
+          AttributeType: S
+      KeySchema:
+        - AttributeName: roll_no
+          KeyType: HASH
+
+  CustomFieldsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-CustomFields"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: field_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: field_key
+          KeyType: HASH
+
+  AuditLogTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-AuditLog"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: entity_id
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: entity_id
+          KeyType: HASH
+        - AttributeName: timestamp
+          KeyType: RANGE
+
+  # ---------------------------------------------------------------------------
+  # API Gateway (HTTP API v2 + Cognito JWT Authorizer)
+  # ---------------------------------------------------------------------------
+  PlacementHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - http://localhost:5173
+          - !Ref FrontendOrigin
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuth
+        Authorizers:
+          CognitoJwtAuth:
+            IdentitySource: "$request.header.Authorization"
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+              audience:
+                - !Ref UserPoolClient
+
+  # ---------------------------------------------------------------------------
+  # Lambda Functions & Log Groups
+  # ---------------------------------------------------------------------------
+  PostConfirmationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.post_confirmation.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref StudentsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminAddUserToGroup
+              Resource: !Sub "arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*"
+
+  PostConfirmationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${PostConfirmationFunction}"
+      RetentionInDays: 14
+
+  StudentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.students.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref StudentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RollNumbersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CustomFieldsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
+        - S3CrudPolicy:
+            BucketName: !Ref DocumentsBucket
+      Events:
+        GetMe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /me
+            Method: GET
+        PutMe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /me
+            Method: PUT
+        PostMeUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /me/upload-url
+            Method: POST
+        GetMeFileUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /me/file-url
+            Method: GET
+        GetOfficerCustomFields:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/custom-fields
+            Method: GET
+        PostOfficerCustomFields:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/custom-fields
+            Method: POST
+        DeleteOfficerCustomField:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/custom-fields/{field_key}
+            Method: DELETE
+        GetOfficerStudents:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/students
+            Method: GET
+        GetOfficerStudentFileUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/students/{student_id}/file-url
+            Method: GET
+        PostOfficerStudentVerify:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/students/{student_id}/verify
+            Method: POST
+        PutOfficerStudentRollNo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/students/{student_id}/roll-no
+            Method: PUT
+
+  StudentsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${StudentsFunction}"
+      RetentionInDays: 14
+
+Outputs:
+  ApiBaseUrl:
+    Description: HTTP API base URL
+    Value: !Sub "https://${PlacementHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref UserPool
+  CognitoUserPoolClientId:
+    Description: Cognito SPA Client ID
+    Value: !Ref UserPoolClient
+  DocumentsBucketName:
+    Description: Private S3 bucket name for student documents and drive PDFs
+    Value: !Ref DocumentsBucket
