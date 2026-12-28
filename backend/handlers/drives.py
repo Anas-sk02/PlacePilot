@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -43,6 +44,13 @@ from common.rule_engine import evaluate_eligibility
 
 LOGGER = logging.getLogger(__name__)
 VALID_CUSTOM_OPS = {">=", "<=", ">", "<", "==", "!=", "in"}
+DRIVE_PDF_KEY_RE = re.compile(r"^drive-pdfs/[A-Za-z0-9_-]+\.pdf$")
+
+
+def _validate_drive_pdf_key(pdf_s3_key: Any) -> str:
+    if not isinstance(pdf_s3_key, str) or not DRIVE_PDF_KEY_RE.match(pdf_s3_key.strip()):
+        raise AuthError(400, "VALIDATION_ERROR", "pdf_s3_key must be a valid drive-pdfs/ PDF key.")
+    return pdf_s3_key.strip()
 
 
 def _validate_decimal(
@@ -225,14 +233,7 @@ def _validate_drive_payload(body: dict[str, Any]) -> dict[str, Any]:
         raise AuthError(400, "VALIDATION_ERROR", "deadline must be a valid ISO-8601 timestamp.") from exc
 
     if pdf_s3_key is not None:
-        if (
-            not isinstance(pdf_s3_key, str)
-            or not pdf_s3_key.strip().startswith("drive-pdfs/")
-            or not pdf_s3_key.strip().endswith(".pdf")
-            or ".." in pdf_s3_key
-        ):
-            raise AuthError(400, "VALIDATION_ERROR", "pdf_s3_key must be under drive-pdfs/ as a PDF.")
-        cleaned_pdf = pdf_s3_key.strip()
+        cleaned_pdf: str | None = _validate_drive_pdf_key(pdf_s3_key)
     else:
         cleaned_pdf = None
 
@@ -482,12 +483,27 @@ def _coerce_custom_rule_value(
     field_key: str,
     field_map: dict[str, dict[str, Any]],
 ) -> Any:
-    if op == "in" and isinstance(raw_val, str):
-        return [item.strip() for item in raw_val.split(",") if item.strip()]
     cf = field_map.get(field_key)
-    if cf and cf.get("field_type") == "boolean" and isinstance(raw_val, str):
-        return raw_val.strip().lower() == "true"
-    if cf and cf.get("field_type") == "number" and isinstance(raw_val, str):
+    field_type = cf.get("field_type") if cf else None
+
+    if op == "in" and isinstance(raw_val, str):
+        items = [item.strip() for item in raw_val.split(",") if item.strip()]
+        if field_type == "number":
+            coerced_nums: list[Any] = []
+            for item in items:
+                try:
+                    coerced_nums.append(Decimal(item))
+                except InvalidOperation:
+                    coerced_nums.append(item)
+            return coerced_nums
+        return items
+    if field_type == "boolean" and isinstance(raw_val, str):
+        norm = raw_val.strip().lower()
+        if norm == "true":
+            return True
+        if norm == "false":
+            return False
+    if field_type == "number" and isinstance(raw_val, str):
         try:
             return Decimal(raw_val.strip())
         except InvalidOperation:
@@ -495,24 +511,46 @@ def _coerce_custom_rule_value(
     return raw_val
 
 
+def _sanitize_extracted_rules(
+    raw_rules: dict[str, Any],
+    warnings: list[str],
+) -> dict[str, Any]:
+    """Validate extracted rules, stripping only invalid individual fields with warnings."""
+    candidate = dict(raw_rules)
+    checks: list[tuple[str, Any]] = [
+        ("min_cgpa", None),
+        ("min_10th_pct", None),
+        ("min_12th_pct", None),
+        ("max_active_backlogs", None),
+        ("allowed_branches", []),
+        ("allowed_passing_years", []),
+        ("allow_already_placed", True),
+        ("dream_offer_multiplier", 1.5),
+        ("custom_rules", []),
+    ]
+    for field_name, fallback in checks:
+        if field_name not in candidate:
+            continue
+        try:
+            _validate_rule_group({field_name: candidate[field_name]}, allow_nested_any_of=(field_name in {"allow_already_placed", "dream_offer_multiplier"}))
+        except AuthError as exc:
+            warnings.append(f"Adjusted invalid AI '{field_name}' ({exc.message}); review carefully.")
+            candidate[field_name] = fallback
+    return _validate_rule_group(candidate, allow_nested_any_of=True)
+
+
 def handle_extract_rules(event: dict[str, Any]) -> dict[str, Any]:
     require_officer(event)
     body = parse_json_body(event)
-    pdf_s3_key = body.get("pdf_s3_key")
+    cleaned_key = _validate_drive_pdf_key(body.get("pdf_s3_key"))
 
-    if (
-        not isinstance(pdf_s3_key, str)
-        or not pdf_s3_key.strip().startswith("drive-pdfs/")
-        or not pdf_s3_key.strip().endswith(".pdf")
-        or ".." in pdf_s3_key
-    ):
-        raise AuthError(400, "VALIDATION_ERROR", "pdf_s3_key must be a valid drive-pdfs/ PDF key.")
-
-    cleaned_key = pdf_s3_key.strip()
     bucket = os.environ["DOCUMENTS_BUCKET"]
     s3 = get_s3_client()
     try:
         obj = s3.get_object(Bucket=bucket, Key=cleaned_key)
+        content_len = obj.get("ContentLength")
+        if isinstance(content_len, int) and content_len > MAX_PDF_BYTES:
+            raise AuthError(400, "VALIDATION_ERROR", f"PDF exceeds maximum size of {MAX_PDF_BYTES} bytes.")
         pdf_bytes = obj["Body"].read(MAX_PDF_BYTES + 1)
     except ClientError as exc:
         code = exc.response.get("Error", {}).get("Code")
@@ -552,11 +590,7 @@ def handle_extract_rules(event: dict[str, Any]) -> dict[str, Any]:
             warnings.append(f"Ignored undefined custom field '{fk}' suggested by AI.")
     raw_rules["custom_rules"] = filtered_custom
 
-    try:
-        validated_rules = _validate_rule_group(raw_rules, allow_nested_any_of=True)
-    except AuthError as exc:
-        warnings.append(f"Adjusted invalid AI rule bounds ({exc.message}); review carefully.")
-        validated_rules = _validate_rule_group({}, allow_nested_any_of=True)
+    validated_rules = _sanitize_extracted_rules(raw_rules, warnings)
 
     ctc_val = raw_result.get("ctc_lpa")
     safe_ctc: Decimal | None = None

@@ -116,7 +116,10 @@ def lambda_handler(_event: dict[str, Any], _context: Any) -> dict[str, Any]:
             except Exception:
                 failed_count += 1
                 LOGGER.exception("Failed sending reminder for drive %s to student %s", drive_id, student_id)
-                reminders_table.delete_item(Key={"drive_id": drive_id, "student_id": student_id})
+                try:
+                    reminders_table.delete_item(Key={"drive_id": drive_id, "student_id": student_id})
+                except Exception:
+                    LOGGER.warning("Failed rolling back reminder lock for drive %s student %s", drive_id, student_id)
 
     return {
         "drives_checked": len(qualifying_drives),

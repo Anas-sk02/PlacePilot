@@ -578,3 +578,153 @@ def test_drv_06_what_if_simulator_counts_verified_students_only(aws_env):
     assert body["branch_breakdown"] == {"CSE": 2}
     assert aws_env["dynamodb"].Table("test-Drives").scan()["Items"] == []
 
+
+def test_phase3_rbac_and_extract_edge_cases(aws_env, monkeypatch):
+    """Students are blocked (403) from Phase 3 officer routes; extract-rules handles bad keys, corrupt PDF, and Gemini errors."""
+    for path, body in [
+        ("/officer/drives/upload-pdf-url", {"content_type": "application/pdf"}),
+        ("/officer/drives/extract-rules", {"pdf_s3_key": "drive-pdfs/a.pdf"}),
+        ("/officer/drives/simulate", {"ctc_lpa": 10.0, "rules": {}}),
+    ]:
+        denied = drives_handler(
+            make_api_event("POST", path, sub="stu-1", groups=["Student"], body=body),
+            None,
+        )
+        assert denied["statusCode"] == 403
+
+    # Traversal / nested path / missing .pdf rejected
+    for bad_key in ["../secrets.pdf", "drive-pdfs/sub/jd.pdf", "marksheets/stu-1/m.pdf", "drive-pdfs/a.txt"]:
+        bad = drives_handler(
+            make_api_event(
+                "POST",
+                "/officer/drives/extract-rules",
+                sub="off-1",
+                groups=["Officer"],
+                body={"pdf_s3_key": bad_key},
+            ),
+            None,
+        )
+        assert bad["statusCode"] == 400
+
+    # Missing S3 object -> 404 PDF_NOT_FOUND
+    missing = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/extract-rules",
+            sub="off-1",
+            groups=["Officer"],
+            body={"pdf_s3_key": "drive-pdfs/nonexistent123.pdf"},
+        ),
+        None,
+    )
+    assert missing["statusCode"] == 404
+
+    # Corrupt non-PDF bytes -> 400 INVALID_PDF
+    corrupt_key = "drive-pdfs/corrupt.pdf"
+    aws_env["s3"].put_object(
+        Bucket="test-documents-bucket",
+        Key=corrupt_key,
+        Body=b"not a pdf at all",
+        ContentType="application/pdf",
+    )
+    corrupt = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/extract-rules",
+            sub="off-1",
+            groups=["Officer"],
+            body={"pdf_s3_key": corrupt_key},
+        ),
+        None,
+    )
+    assert corrupt["statusCode"] == 400
+
+    # Gemini API failure / missing secret -> 502 AI_EXTRACTION_FAILED
+    valid_key = "drive-pdfs/goodtext.pdf"
+    aws_env["s3"].put_object(
+        Bucket="test-documents-bucket",
+        Key=valid_key,
+        Body=_build_text_pdf_bytes("Acme Corp Min CGPA 7.5 CSE"),
+        ContentType="application/pdf",
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+
+    def _boom(*args, **kwargs):
+        raise OSError("network timeout")
+
+    monkeypatch.setattr("urllib.request.urlopen", _boom)
+    ai_fail = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/extract-rules",
+            sub="off-1",
+            groups=["Officer"],
+            body={"pdf_s3_key": valid_key},
+        ),
+        None,
+    )
+    assert ai_fail["statusCode"] == 502
+
+    # Partial invalid rule field (dream_offer_multiplier=0) preserves valid min_cgpa & branches
+    partial_payload = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "text": json.dumps(
+                                {
+                                    "company_name": "Acme Corp",
+                                    "role": "SDE",
+                                    "ctc_lpa": 10.0,
+                                    "location": "Remote",
+                                    "description": "JD",
+                                    "rules": {
+                                        "min_cgpa": 7.8,
+                                        "allowed_branches": ["CSE", "IT"],
+                                        "allowed_passing_years": [2026],
+                                        "allow_already_placed": True,
+                                        "dream_offer_multiplier": 0,
+                                        "custom_rules": [],
+                                    },
+                                    "warnings": [],
+                                }
+                            )
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=20: _FakeGeminiResponse(partial_payload))
+    partial_ok = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/extract-rules",
+            sub="off-1",
+            groups=["Officer"],
+            body={"pdf_s3_key": valid_key},
+        ),
+        None,
+    )
+    assert partial_ok["statusCode"] == 200
+    body = json.loads(partial_ok["body"])
+    assert body["extracted"]["rules"]["min_cgpa"] == 7.8
+    assert body["extracted"]["rules"]["allowed_branches"] == ["CSE", "IT"]
+    assert body["extracted"]["rules"]["dream_offer_multiplier"] == 1.5
+    assert any("dream_offer_multiplier" in w for w in body["warnings"])
+
+    # Simulator invalid ctc_lpa -> 400
+    bad_sim = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives/simulate",
+            sub="off-1",
+            groups=["Officer"],
+            body={"ctc_lpa": 0, "rules": {}},
+        ),
+        None,
+    )
+    assert bad_sim["statusCode"] == 400
+
+

@@ -169,22 +169,6 @@ Resources:
           Projection:
             ProjectionType: ALL
 
-  RemindersTable:
-    Type: AWS::DynamoDB::Table
-    Properties:
-      TableName: !Sub "${AWS::StackName}-Reminders"
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions:
-        - AttributeName: drive_id
-          AttributeType: S
-        - AttributeName: student_id
-          AttributeType: S
-      KeySchema:
-        - AttributeName: drive_id
-          KeyType: HASH
-        - AttributeName: student_id
-          KeyType: RANGE
-
   RollNumbersTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -249,22 +233,6 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
-
-  RemindersTable:
-    Type: AWS::DynamoDB::Table
-    Properties:
-      TableName: !Sub "${AWS::StackName}-Reminders"
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions:
-        - AttributeName: drive_id
-          AttributeType: S
-        - AttributeName: student_id
-          AttributeType: S
-      KeySchema:
-        - AttributeName: drive_id
-          KeyType: HASH
-        - AttributeName: student_id
-          KeyType: RANGE
 
   ApplicationsTable:
     Type: AWS::DynamoDB::Table

@@ -136,7 +136,12 @@ def extract_draft_rules_with_gemini(
     custom_fields: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Call Gemini API (gemini-2.5-flash) with responseSchema and return parsed JSON."""
-    api_key = get_secret_param("GEMINI_API_KEY", "gemini-api-key")
+    try:
+        api_key = get_secret_param("GEMINI_API_KEY", "gemini-api-key").strip()
+    except Exception as exc:
+        raise ExtractionFailedError("Gemini API key is not configured.") from exc
+    if not api_key:
+        raise ExtractionFailedError("Gemini API key is empty.")
     model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 

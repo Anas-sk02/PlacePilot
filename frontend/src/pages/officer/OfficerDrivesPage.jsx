@@ -220,8 +220,14 @@ export default function OfficerDrivesPage() {
     setExtractWarnings([]);
     setExtractNotice('');
 
-    if (file.type && file.type !== 'application/pdf') {
+    const isPdfMime = !file.type || file.type === 'application/pdf';
+    const isPdfExt = file.name?.toLowerCase().endsWith('.pdf');
+    if (!isPdfMime || (!isPdfExt && file.type !== 'application/pdf')) {
       setExtractError('Only PDF files (.pdf) are supported for JD rule extraction.');
+      return;
+    }
+    if (file.size < 1) {
+      setExtractError('Uploaded PDF file is empty.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -294,6 +300,11 @@ export default function OfficerDrivesPage() {
 
   const handleSimulate = async () => {
     setSimError('');
+    const ctcNum = Number(form.ctc_lpa);
+    if (!form.ctc_lpa || Number.isNaN(ctcNum) || ctcNum <= 0) {
+      setSimError('Enter a valid CTC (LPA) greater than 0 before running simulation.');
+      return;
+    }
     setSimulating(true);
     try {
       const rules = buildRulesPayload();
@@ -301,7 +312,7 @@ export default function OfficerDrivesPage() {
         method: 'POST',
         token: user.idToken,
         body: {
-          ctc_lpa: form.ctc_lpa ? Number(form.ctc_lpa) : 0,
+          ctc_lpa: ctcNum,
           rules,
           baseline_rules: baselineRules,
         },

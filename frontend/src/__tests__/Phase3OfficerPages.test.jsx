@@ -106,6 +106,23 @@ describe('Phase 3 Officer PDF Auto-Fill & What-If Simulator', () => {
       'https://s3.example.com/presigned',
       pdfFile
     );
+
+    const deadlineInput = document.querySelector('input[type="datetime-local"]');
+    await user.type(deadlineInput, '2027-05-01T18:00');
+    await user.click(screen.getByRole('button', { name: 'Save Draft Drive' }));
+
+    await waitFor(() => {
+      expect(apiRequest).toHaveBeenCalledWith(
+        '/officer/drives',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.objectContaining({
+            company_name: 'Orbit Systems',
+            pdf_s3_key: 'drive-pdfs/jd-123.pdf',
+          }),
+        })
+      );
+    });
   });
 
   it('shows manual fallback alert on 422 scanned PDF without clearing entered fields', async () => {
@@ -187,6 +204,14 @@ describe('Phase 3 Officer PDF Auto-Fill & What-If Simulator', () => {
     );
 
     const simBtn = await screen.findByRole('button', { name: /Run What-If Simulation/i });
+    await user.click(simBtn);
+    expect(
+      await screen.findByText('Enter a valid CTC (LPA) greater than 0 before running simulation.')
+    ).toBeInTheDocument();
+
+    const ctcInput = document.querySelector('input[type="number"][min="0.1"]');
+    await user.type(ctcInput, '12');
+
     await user.click(simBtn);
 
     expect(await screen.findByText('0 / 0')).toBeInTheDocument();

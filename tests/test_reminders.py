@@ -170,10 +170,33 @@ def test_rem_01_and_02_targets_verified_eligible_non_applied_within_24h(aws_env,
     _setup_student(aws_env, "stu-inelig", "22CSE103", cgpa=6.2, verify=True)
     _setup_student(aws_env, "stu-pend", "22CSE104", cgpa=9.1, verify=False)
 
-    # Drives: 1 qualifying (12h), 1 >24h (40h), 1 draft (10h)
+    # Drives: 1 qualifying (12h), 1 >24h (40h), 1 draft (10h), 1 closed (10h)
     qualifying_id = _create_drive("Qualifying Corp", _iso_offset(12), publish=True)
     _create_drive("Far Corp", _iso_offset(40), publish=True)
     _create_drive("Draft Corp", _iso_offset(10), publish=False)
+    closed_id = _create_drive("Closed Corp", _iso_offset(10), publish=True)
+    assert (
+        drives_handler(
+            make_api_event(
+                "POST",
+                f"/officer/drives/{closed_id}/close",
+                sub="off-1",
+                groups=["Officer"],
+                body={},
+                path_params={"drive_id": closed_id},
+            ),
+            None,
+        )["statusCode"]
+        == 200
+    )
+
+    # Already-placed student ineligible under Dream-Offer (holding 10 LPA, new drive 12 LPA < 10 * 1.5)
+    _setup_student(aws_env, "stu-placed", "22CSE105", cgpa=9.0, verify=True)
+    aws_env["dynamodb"].Table("test-Students").update_item(
+        Key={"student_id": "stu-placed"},
+        UpdateExpression="SET placed_status = :p, highest_ctc_lpa = :c",
+        ExpressionAttributeValues={":p": True, ":c": 10},
+    )
 
     # stu-applied has already applied -> must not be emailed
     app_resp = apps_handler(
@@ -247,3 +270,21 @@ def test_rem_03_deduplication_and_failure_rollback(aws_env, monkeypatch):
     assert third["sent_count"] == 0
     assert third["skipped_already_reminded"] == 1
     assert attempts["count"] == 2
+
+
+def test_rem_missing_smtp_host_rolls_back_cleanly(aws_env, monkeypatch):
+    """Missing or whitespace SMTP_HOST fails without crashing and leaves Reminders unlocked for retry."""
+    _setup_student(aws_env, "stu-smtp", "22CSE301", cgpa=8.5, verify=True)
+    _create_drive("Gamma Inc", _iso_offset(6), publish=True)
+
+    monkeypatch.setenv("SMTP_HOST", "   ")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USER", "noreply@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "pass")
+    monkeypatch.setenv("SMTP_FROM_EMAIL", "noreply@example.com")
+
+    res = reminder_cron_handler({}, None)
+    assert res["failed_count"] == 1
+    assert res["sent_count"] == 0
+    assert aws_env["dynamodb"].Table("test-Reminders").scan()["Items"] == []
+
