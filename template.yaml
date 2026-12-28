@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Placement Drive Tracker — Phase 1 Serverless Backend (Cognito, Private S3, DynamoDB, HTTP API, Python 3.12 Lambdas)
+Description: Placement Drive Tracker — Phase 1 & 2 Serverless Backend (Cognito, Private S3, DynamoDB, HTTP API, Python 3.12 Lambdas)
 
 Parameters:
   FrontendOrigin:
@@ -19,6 +19,8 @@ Globals:
         STUDENTS_TABLE: !Ref StudentsTable
         ROLL_NUMBERS_TABLE: !Ref RollNumbersTable
         CUSTOM_FIELDS_TABLE: !Ref CustomFieldsTable
+        DRIVES_TABLE: !Ref DrivesTable
+        APPLICATIONS_TABLE: !Ref ApplicationsTable
         AUDIT_LOG_TABLE: !Ref AuditLogTable
         DOCUMENTS_BUCKET: !Ref DocumentsBucket
         ALLOWED_ORIGIN: !Ref FrontendOrigin
@@ -200,6 +202,58 @@ Resources:
         - AttributeName: timestamp
           KeyType: RANGE
 
+  DrivesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Drives"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: drive_id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: deadline
+          AttributeType: S
+      KeySchema:
+        - AttributeName: drive_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: status-deadline-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: deadline
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  ApplicationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Applications"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: drive_id
+          AttributeType: S
+        - AttributeName: student_id
+          AttributeType: S
+        - AttributeName: applied_at
+          AttributeType: S
+      KeySchema:
+        - AttributeName: drive_id
+          KeyType: HASH
+        - AttributeName: student_id
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: student_id-index
+          KeySchema:
+            - AttributeName: student_id
+              KeyType: HASH
+            - AttributeName: applied_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
   # ---------------------------------------------------------------------------
   # API Gateway (HTTP API v2 + Cognito JWT Authorizer)
   # ---------------------------------------------------------------------------
@@ -338,6 +392,151 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${StudentsFunction}"
+      RetentionInDays: 14
+
+  DrivesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.drives.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DrivesTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref StudentsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref CustomFieldsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ApplicationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
+      Events:
+        GetOfficerDrives:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives
+            Method: GET
+        PostOfficerDrives:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives
+            Method: POST
+        PutOfficerDrive:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/{drive_id}
+            Method: PUT
+        PostOfficerDrivePublish:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/{drive_id}/publish
+            Method: POST
+        PostOfficerDriveClose:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/{drive_id}/close
+            Method: POST
+        GetStudentDrives:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /student/drives
+            Method: GET
+
+  DrivesLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${DrivesFunction}"
+      RetentionInDays: 14
+
+  ApplicationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.applications.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ApplicationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref StudentsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref DrivesTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref RollNumbersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref CustomFieldsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
+      Events:
+        PostStudentApply:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /student/drives/{drive_id}/apply
+            Method: POST
+        GetStudentApplications:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /student/applications
+            Method: GET
+        PostAcceptOffer:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /student/applications/{drive_id}/accept-offer
+            Method: POST
+        PostDeclineOffer:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /student/applications/{drive_id}/decline-offer
+            Method: POST
+        GetOfficerDriveApplications:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/{drive_id}/applications
+            Method: GET
+        PostOfficerBulkCsvRounds:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/{drive_id}/rounds/bulk-csv
+            Method: POST
+
+  ApplicationsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ApplicationsFunction}"
+      RetentionInDays: 14
+
+  DashboardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.dashboard.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref StudentsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref DrivesTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ApplicationsTable
+      Events:
+        GetOfficerDashboard:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/dashboard
+            Method: GET
+
+  DashboardLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${DashboardFunction}"
       RetentionInDays: 14
 
 Outputs:

@@ -1,4 +1,4 @@
-"""Isolated moto AWS fixtures for Phase 1 backend tests. Never touches live AWS."""
+"""Isolated moto AWS fixtures for backend tests. Never touches live AWS."""
 
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ def aws_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("STUDENTS_TABLE", "test-Students")
     monkeypatch.setenv("ROLL_NUMBERS_TABLE", "test-RollNumbers")
     monkeypatch.setenv("CUSTOM_FIELDS_TABLE", "test-CustomFields")
+    monkeypatch.setenv("DRIVES_TABLE", "test-Drives")
+    monkeypatch.setenv("APPLICATIONS_TABLE", "test-Applications")
     monkeypatch.setenv("AUDIT_LOG_TABLE", "test-AuditLog")
     monkeypatch.setenv("DOCUMENTS_BUCKET", "test-documents-bucket")
 
@@ -60,6 +62,51 @@ def aws_env(monkeypatch: pytest.MonkeyPatch):
             TableName="test-CustomFields",
             KeySchema=[{"AttributeName": "field_key", "KeyType": "HASH"}],
             AttributeDefinitions=[{"AttributeName": "field_key", "AttributeType": "S"}],
+            BillingMode="PAY_PER_REQUEST",
+        )
+
+        ddb.create_table(
+            TableName="test-Drives",
+            KeySchema=[{"AttributeName": "drive_id", "KeyType": "HASH"}],
+            AttributeDefinitions=[
+                {"AttributeName": "drive_id", "AttributeType": "S"},
+                {"AttributeName": "status", "AttributeType": "S"},
+                {"AttributeName": "deadline", "AttributeType": "S"},
+            ],
+            GlobalSecondaryIndexes=[
+                {
+                    "IndexName": "status-deadline-index",
+                    "KeySchema": [
+                        {"AttributeName": "status", "KeyType": "HASH"},
+                        {"AttributeName": "deadline", "KeyType": "RANGE"},
+                    ],
+                    "Projection": {"ProjectionType": "ALL"},
+                }
+            ],
+            BillingMode="PAY_PER_REQUEST",
+        )
+
+        ddb.create_table(
+            TableName="test-Applications",
+            KeySchema=[
+                {"AttributeName": "drive_id", "KeyType": "HASH"},
+                {"AttributeName": "student_id", "KeyType": "RANGE"},
+            ],
+            AttributeDefinitions=[
+                {"AttributeName": "drive_id", "AttributeType": "S"},
+                {"AttributeName": "student_id", "AttributeType": "S"},
+                {"AttributeName": "applied_at", "AttributeType": "S"},
+            ],
+            GlobalSecondaryIndexes=[
+                {
+                    "IndexName": "student_id-index",
+                    "KeySchema": [
+                        {"AttributeName": "student_id", "KeyType": "HASH"},
+                        {"AttributeName": "applied_at", "KeyType": "RANGE"},
+                    ],
+                    "Projection": {"ProjectionType": "ALL"},
+                }
+            ],
             BillingMode="PAY_PER_REQUEST",
         )
 
