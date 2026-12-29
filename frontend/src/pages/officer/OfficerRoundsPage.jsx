@@ -1,8 +1,9 @@
 import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
+import SelectMenu from '../../components/SelectMenu';
 import StatusBadge from '../../components/StatusBadge';
 
 export default function OfficerRoundsPage() {
@@ -66,6 +67,15 @@ export default function OfficerRoundsPage() {
     }
   }, [selectedDriveId, loadApplications]);
 
+  const driveOptions = useMemo(
+    () =>
+      drives.map((d) => ({
+        value: d.drive_id,
+        label: `${d.company_name} — ${d.role} (${d.status})`,
+      })),
+    [drives]
+  );
+
   const handleCsvFileSelect = async (file) => {
     if (!file) return;
     const text = await file.text();
@@ -97,62 +107,54 @@ export default function OfficerRoundsPage() {
     <AppShell>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Manage Rounds &amp; Bulk CSV Upload
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
             Upload round results matched by student roll number for published or closed drives.
           </p>
         </div>
 
-        <select
-          aria-label="Select Drive"
+        <SelectMenu
+          ariaLabel="Select Drive"
           disabled={loadingDrives || drives.length === 0}
           value={selectedDriveId}
-          onChange={(e) => {
-            setSelectedDriveId(e.target.value);
+          placeholder="No published or closed drives"
+          options={driveOptions}
+          onChange={(val) => {
+            setSelectedDriveId(val);
             setCsvReport(null);
           }}
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-        >
-          {drives.length === 0 ? (
-            <option value="">No published or closed drives</option>
-          ) : (
-            drives.map((d) => (
-              <option key={d.drive_id} value={d.drive_id}>
-                {d.company_name} — {d.role} ({d.status})
-              </option>
-            ))
-          )}
-        </select>
+          className="w-full sm:w-80"
+        />
       </div>
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
           <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <span>{error}</span>
         </div>
       )}
 
       {!selectedDriveId ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+        <div className="rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-14 text-center text-xs text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
           Publish a drive first to view applicants and upload round results.
         </div>
       ) : (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/80 dark:text-indigo-400">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                   <FileSpreadsheet className="h-4 w-4" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
                     Bulk CSV Round Import
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                     Required header:{' '}
-                    <code className="text-slate-800 dark:text-slate-200">
+                    <code className="text-zinc-800 dark:text-zinc-200">
                       roll_no,round,result,remarks
                     </code>{' '}
                     (result: <code>PASSED</code>, <code>REJECTED</code>, or <code>SELECTED</code>)
@@ -164,11 +166,11 @@ export default function OfficerRoundsPage() {
                 <button
                   type="button"
                   onClick={() => setCsvContent('roll_no,round,result,remarks\n')}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
                 >
                   Insert Header Row
                 </button>
-                <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800">
+                <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800">
                   <Upload className="h-3.5 w-3.5" />
                   Load CSV File
                   <input
@@ -188,13 +190,13 @@ export default function OfficerRoundsPage() {
                 placeholder="roll_no,round,result,remarks"
                 value={csvContent}
                 onChange={(e) => setCsvContent(e.target.value)}
-                className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
               />
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={uploading || !csvContent.trim()}
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-60"
+                  className="rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
                 >
                   {uploading ? 'Processing CSV...' : 'Upload & Process CSV'}
                 </button>
@@ -202,8 +204,8 @@ export default function OfficerRoundsPage() {
             </form>
 
             {csvReport && (
-              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-800 dark:bg-slate-950/70">
-                <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+              <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+                <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   <span>
                     Processed {csvReport.total_rows} rows: {csvReport.updated_count} updated,{' '}
@@ -235,59 +237,59 @@ export default function OfficerRoundsPage() {
             )}
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+          <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
                 Applicants ({applications.length})
               </h2>
             </div>
 
             {loadingApps ? (
               <div className="space-y-3 p-5">
-                <div className="h-8 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-                <div className="h-8 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+                <div className="h-8 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
+                <div className="h-8 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
               </div>
             ) : applications.length === 0 ? (
-              <div className="px-6 py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="px-6 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
                 No students have applied to this drive yet.
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
-                  <thead className="bg-slate-50 font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-950/60 dark:text-slate-400">
+                <table className="min-w-full divide-y divide-zinc-200 text-left text-xs dark:divide-zinc-800">
+                  <thead className="bg-zinc-50 font-medium uppercase tracking-wider text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
                     <tr>
-                      <th className="px-4 py-3">Roll No</th>
-                      <th className="px-4 py-3">Name</th>
-                      <th className="px-4 py-3">Branch</th>
-                      <th className="px-4 py-3">CGPA</th>
-                      <th className="px-4 py-3">Current Round</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-2.5">Roll No</th>
+                      <th className="px-4 py-2.5">Name</th>
+                      <th className="px-4 py-2.5">Branch</th>
+                      <th className="px-4 py-2.5">CGPA</th>
+                      <th className="px-4 py-2.5">Current Round</th>
+                      <th className="px-4 py-2.5">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                     {applications.map((app) => {
                       const stu = app.snapshot?.student || {};
                       return (
                         <tr
                           key={app.student_id}
-                          className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                          className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
                         >
-                          <td className="px-4 py-3 font-mono text-slate-800 dark:text-slate-200">
+                          <td className="px-4 py-2.5 font-mono text-zinc-800 dark:text-zinc-200">
                             {stu.roll_no || '—'}
                           </td>
-                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                          <td className="px-4 py-2.5 font-medium text-zinc-900 dark:text-white">
                             {stu.name || app.student_id}
                           </td>
-                          <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                          <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">
                             {stu.branch || '—'}
                           </td>
-                          <td className="px-4 py-3 tabular-nums text-slate-700 dark:text-slate-300">
+                          <td className="px-4 py-2.5 tabular-nums text-zinc-700 dark:text-zinc-300">
                             {stu.cgpa ?? '—'}
                           </td>
-                          <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                          <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">
                             {app.current_round}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2.5">
                             <StatusBadge status={app.status} />
                           </td>
                         </tr>

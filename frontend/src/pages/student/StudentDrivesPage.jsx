@@ -103,36 +103,36 @@ export default function StudentDrivesPage() {
     <AppShell>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Published Placement Drives
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
             Your eligibility and exact qualifying reasons are evaluated against your verified profile.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search company or role..."
-              className="rounded-xl border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+              className="rounded-lg border border-zinc-200 bg-white py-1.5 pr-3 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-400"
             />
           </div>
 
-          <div className="flex w-fit items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex w-fit items-center gap-0.5 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setFilter(f.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   filter === f.id
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                 }`}
               >
                 {f.label}
@@ -143,24 +143,24 @@ export default function StudentDrivesPage() {
       </div>
 
       {!loading && (
-        <div className="mb-6 grid grid-cols-3 gap-3">
-          <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Published</p>
-            <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+        <div className="mb-5 grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Published</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-900 dark:text-white">
               {counts.total}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Eligible For You
             </p>
-            <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+            <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
               {counts.eligible}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Applied</p>
-            <p className="mt-1 text-xl font-bold tabular-nums text-indigo-700 dark:text-indigo-400">
+          <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Applied</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-zinc-900 dark:text-white">
               {counts.applied}
             </p>
           </div>
@@ -168,7 +168,7 @@ export default function StudentDrivesPage() {
       )}
 
       {error && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200">
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
             <span>{error}</span>
@@ -176,7 +176,7 @@ export default function StudentDrivesPage() {
           <button
             type="button"
             onClick={loadDrives}
-            className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900"
+            className="rounded-md border border-rose-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-rose-50 dark:border-rose-800 dark:bg-zinc-900"
           >
             Retry
           </button>
@@ -184,7 +184,7 @@ export default function StudentDrivesPage() {
       )}
 
       {notice && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/60 dark:text-emerald-200">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{notice}</span>
         </div>
@@ -192,17 +192,17 @@ export default function StudentDrivesPage() {
 
       {loading ? (
         <div className="space-y-4">
-          <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
-          <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+          <div className="h-32 animate-pulse rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" />
+          <div className="h-32 animate-pulse rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" />
         </div>
       ) : filteredDrives.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900">
-          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+        <div className="rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-14 text-center dark:border-zinc-700 dark:bg-zinc-900">
+          <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
             {drives.length === 0
               ? 'No placement drives are currently published.'
               : 'No drives match your selected filter.'}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {drives.length === 0
               ? 'Check back once your Placement Officer publishes upcoming campus drives.'
               : 'Switch back to All Drives or clear your search to see every published opportunity.'}
@@ -222,16 +222,16 @@ export default function StudentDrivesPage() {
             return (
               <article
                 key={drive.drive_id}
-                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-all hover:border-slate-300 sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+                className="rounded-xl border border-zinc-200 bg-white p-5 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
               >
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-start gap-3.5">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-sm font-bold text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
                       {initial}
                     </span>
                     <div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
                           {drive.company_name}
                         </h2>
                         <StatusBadge status={eligStatus} />
@@ -239,22 +239,22 @@ export default function StudentDrivesPage() {
                           <StatusBadge status={drive.application_status || 'APPLIED'} />
                         )}
                       </div>
-                      <p className="mt-0.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+                      <p className="mt-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
                         {drive.role}
                       </p>
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold tabular-nums text-slate-900 dark:bg-slate-800 dark:text-white">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                           {drive.ctc_lpa} LPA
                         </span>
                         {drive.location && (
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                            <MapPin className="h-3.5 w-3.5" />
                             {drive.location}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1">
-                          <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
+                          <CalendarClock className="h-3.5 w-3.5" />
                           Deadline: {formatDeadline(drive.deadline)}
                         </span>
                       </div>
@@ -263,11 +263,11 @@ export default function StudentDrivesPage() {
 
                   <div className="flex shrink-0 items-center gap-2">
                     {drive.already_applied ? (
-                      <span className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                      <span className="rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                         Applied
                       </span>
                     ) : drive.is_deadline_passed ? (
-                      <span className="rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                      <span className="rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
                         Deadline Passed
                       </span>
                     ) : (
@@ -275,7 +275,7 @@ export default function StudentDrivesPage() {
                         type="button"
                         disabled={!canApply || applyingId === drive.drive_id}
                         onClick={() => handleApply(drive)}
-                        className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+                        className="rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                       >
                         {applyingId === drive.drive_id ? 'Applying...' : 'Apply Now'}
                       </button>
@@ -284,16 +284,16 @@ export default function StudentDrivesPage() {
                 </div>
 
                 {drive.description && (
-                  <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                     {drive.description}
                   </p>
                 )}
 
-                <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/90 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
-                  <p className="font-semibold text-slate-700 dark:text-slate-200">
+                <div className="mt-3.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+                  <p className="font-medium text-zinc-700 dark:text-zinc-200">
                     Eligibility Assessment
                   </p>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600 dark:text-slate-300">
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-zinc-600 dark:text-zinc-400">
                     {reasons.map((reason, idx) => (
                       <li key={idx}>{reason}</li>
                     ))}
@@ -301,7 +301,7 @@ export default function StudentDrivesPage() {
                   {eligStatus === 'INFORMATION_REQUIRED' && (
                     <Link
                       to="/student/profile"
-                      className="mt-2 inline-block font-semibold text-indigo-600 underline hover:text-indigo-700 dark:text-indigo-400"
+                      className="mt-2 inline-block font-medium text-zinc-900 underline dark:text-zinc-100"
                     >
                       Complete your profile
                     </Link>
@@ -312,7 +312,7 @@ export default function StudentDrivesPage() {
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : drive.drive_id)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
                   >
                     {isExpanded ? (
                       <>
@@ -326,7 +326,7 @@ export default function StudentDrivesPage() {
                   </button>
 
                   {isExpanded && (
-                    <div className="mt-2.5 grid gap-2 rounded-xl border border-slate-200 bg-slate-50/40 p-3.5 text-xs text-slate-700 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-300">
+                    <div className="mt-2.5 grid gap-2 rounded-lg border border-zinc-200 bg-zinc-50/50 p-3 text-xs text-zinc-700 sm:grid-cols-3 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-300">
                       <div>
                         Min CGPA: <strong className="tabular-nums">{rules.min_cgpa ?? 'None'}</strong>
                       </div>
@@ -367,7 +367,7 @@ export default function StudentDrivesPage() {
                       {rules.any_of?.length > 0 && (
                         <div className="sm:col-span-3">
                           Alternative Groups (any 1):{' '}
-                          <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                          <span className="font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
                             {JSON.stringify(rules.any_of)}
                           </span>
                         </div>

@@ -14,10 +14,7 @@ function getInitialTheme() {
     const saved = window.localStorage?.getItem(STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
   } catch {
-    // Ignore storage access errors in restricted contexts.
-  }
-  if (typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    // Ignore storage errors in restricted contexts.
   }
   return 'light';
 }
@@ -38,7 +35,7 @@ export function ThemeProvider({ children, initialTheme }) {
     try {
       window.localStorage?.setItem(STORAGE_KEY, theme);
     } catch {
-      // Ignore storage access errors.
+      // Ignore storage errors.
     }
   }, [theme]);
 

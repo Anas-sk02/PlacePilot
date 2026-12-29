@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, GraduationCap, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, Check, GraduationCap, Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import heroIllustration from '../assets/student-campus-hero.jpg';
 import { useTheme } from '../theme/ThemeContext';
@@ -13,56 +13,51 @@ export default function AuthLayout({ children, badge = 'Campus Placement Portal'
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090d16] dark:text-slate-100">
-      {/* Left Illustrated Showcase Panel */}
-      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-slate-200/80 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 p-10 text-white lg:flex lg:w-[48%] dark:border-slate-800">
-        <div
-          className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -right-24 -bottom-24 h-80 w-80 rounded-full bg-emerald-500/15 blur-3xl"
-          aria-hidden="true"
-        />
-
-        <div className="relative z-10 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/30">
-              <GraduationCap className="h-5 w-5" />
+    <div className="flex min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
+      {/* Left Clean Editorial Panel */}
+      <div className="hidden flex-col justify-between border-r border-zinc-200 bg-zinc-100/70 p-10 lg:flex lg:w-[46%] dark:border-zinc-800 dark:bg-[#16161a]">
+        <div className="flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
+              <GraduationCap className="h-4 w-4" />
             </span>
             <div>
-              <span className="block text-base font-bold tracking-tight text-white">PlacePilot</span>
-              <span className="block text-xs text-indigo-200/80">Placement Drive Tracker</span>
+              <span className="block text-sm font-semibold tracking-tight text-zinc-900 dark:text-white">
+                PlacePilot
+              </span>
+              <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+                Placement Drive Tracker
+              </span>
             </div>
           </Link>
-          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-indigo-100">
+          <span className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
             {badge}
           </span>
         </div>
 
-        <div className="relative z-10 my-auto py-8">
-          <div className="overflow-hidden rounded-2xl border border-white/15 bg-white/95 p-3 shadow-2xl">
+        <div className="my-auto py-8">
+          <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white p-2 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <img
               src={heroIllustration}
               alt="College student with laptop, textbooks, and placement verification status cards"
-              className="h-64 w-full rounded-xl object-cover object-center"
+              className="h-64 w-full rounded-lg object-cover object-center"
             />
           </div>
 
-          <h2 className="mt-7 text-2xl font-bold tracking-tight text-white">
+          <h2 className="mt-7 text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             Transparent eligibility, from job PDF to offer letter.
           </h2>
-          <ul className="mt-4 space-y-2.5 text-sm text-indigo-100/90">
+          <ul className="mt-4 space-y-2.5 text-sm text-zinc-600 dark:text-zinc-400">
             {HIGHLIGHTS.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="relative z-10 text-xs text-indigo-200/60">
+        <p className="text-xs text-zinc-500 dark:text-zinc-500">
           Secured with Amazon Cognito RBAC · Private S3 Vault · AuditLog Trail
         </p>
       </div>
@@ -72,7 +67,7 @@ export default function AuthLayout({ children, badge = 'Campus Placement Portal'
         <header className="flex items-center justify-between px-4 py-4 sm:px-8">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Home
@@ -82,7 +77,7 @@ export default function AuthLayout({ children, badge = 'Campus Placement Portal'
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             {theme === 'dark' ? (
               <>
@@ -91,7 +86,7 @@ export default function AuthLayout({ children, badge = 'Campus Placement Portal'
               </>
             ) : (
               <>
-                <Moon className="h-3.5 w-3.5 text-indigo-600" />
+                <Moon className="h-3.5 w-3.5 text-zinc-600" />
                 <span>Dark</span>
               </>
             )}
