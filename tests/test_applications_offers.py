@@ -625,3 +625,87 @@ def test_accept_offer_blocked_when_allow_already_placed_false_and_csv_skips_term
         None,
     )
     assert bad_csv["statusCode"] == 400
+
+
+def test_rejected_student_locked_in_same_drive_but_eligible_for_other_drives(aws_env):
+    """Once REJECTED in a drive, subsequent CSV rows in that same drive skip the student, while other drives remain open."""
+    _setup_verified_student(aws_env, sub="stu-rej", roll_no="22CSE777")
+    drive_a = _create_published_drive("Company Alpha", ctc_lpa=10.0)
+    drive_b = _create_published_drive("Company Beta", ctc_lpa=12.0)
+
+    for did in [drive_a, drive_b]:
+        assert (
+            apps_handler(
+                make_api_event(
+                    "POST",
+                    f"/student/drives/{did}/apply",
+                    sub="stu-rej",
+                    groups=["Student"],
+                    body={},
+                    path_params={"drive_id": did},
+                ),
+                None,
+            )["statusCode"]
+            == 201
+        )
+
+    # Reject in Round 1 of Company Alpha
+    r1 = apps_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{drive_a}/rounds/bulk-csv",
+            sub="off-1",
+            groups=["Officer"],
+            body={"csv_content": "roll_no,round,result,remarks\n22CSE777,Online Test,REJECTED,Low score"},
+            path_params={"drive_id": drive_a},
+        ),
+        None,
+    )
+    assert r1["statusCode"] == 200
+    assert json.loads(r1["body"])["updated_count"] == 1
+
+    # Attempt to select in Round 2 of Company Alpha -> skipped & reported
+    r2 = apps_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{drive_a}/rounds/bulk-csv",
+            sub="off-1",
+            groups=["Officer"],
+            body={"csv_content": "roll_no,round,result,remarks\n22CSE777,HR,SELECTED,Mistake"},
+            path_params={"drive_id": drive_a},
+        ),
+        None,
+    )
+    assert r2["statusCode"] == 200
+    r2_body = json.loads(r2["body"])
+    assert r2_body["updated_count"] == 0
+    assert r2_body["skipped_count"] == 1
+    assert r2_body["already_rejected_roll_numbers"] == ["22CSE777"]
+    assert (
+        aws_env["dynamodb"].Table("test-Applications").get_item(
+            Key={"drive_id": drive_a, "student_id": "stu-rej"}
+        )["Item"]["status"]
+        == "REJECTED"
+    )
+
+    # Same student can still be SELECTED in Company Beta (other drive)
+    rb = apps_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{drive_b}/rounds/bulk-csv",
+            sub="off-1",
+            groups=["Officer"],
+            body={"csv_content": "roll_no,round,result,remarks\n22CSE777,HR,SELECTED,Great fit"},
+            path_params={"drive_id": drive_b},
+        ),
+        None,
+    )
+    assert rb["statusCode"] == 200
+    assert json.loads(rb["body"])["updated_count"] == 1
+    assert (
+        aws_env["dynamodb"].Table("test-Applications").get_item(
+            Key={"drive_id": drive_b, "student_id": "stu-rej"}
+        )["Item"]["status"]
+        == "SELECTED"
+    )
+

@@ -44,6 +44,7 @@ RESULT_TO_STATUS = {
     "SELECTED": "SELECTED",
 }
 TERMINAL_OFFER_STATUSES = {"OFFER_ACCEPTED", "SUPERSEDED", "DECLINED"}
+TERMINAL_ROUND_STATUSES = TERMINAL_OFFER_STATUSES | {"REJECTED"}
 
 
 def _sanitize_remarks(raw: str | None) -> str:
@@ -515,6 +516,7 @@ def handle_bulk_csv_rounds(event: dict[str, Any], drive_id: str) -> dict[str, An
     skipped_count = 0
     unknown_roll_numbers: list[str] = []
     not_applied_roll_numbers: list[str] = []
+    already_rejected_roll_numbers: list[str] = []
     invalid_rows: list[dict[str, Any]] = []
 
     for idx, raw_row in enumerate(rows, start=2):
@@ -548,8 +550,10 @@ def handle_bulk_csv_rounds(event: dict[str, Any], drive_id: str) -> dict[str, An
             not_applied_roll_numbers.append(roll_no)
             continue
 
-        if app.get("status") in TERMINAL_OFFER_STATUSES:
+        if app.get("status") in TERMINAL_ROUND_STATUSES:
             skipped_count += 1
+            if app.get("status") == "REJECTED":
+                already_rejected_roll_numbers.append(roll_no)
             continue
 
         status_after = RESULT_TO_STATUS[result_val]
@@ -569,7 +573,7 @@ def handle_bulk_csv_rounds(event: dict[str, Any], drive_id: str) -> dict[str, An
                     "round_history = list_append(if_not_exists(round_history, :empty), :entry), "
                     "updated_at = :ua"
                 ),
-                ConditionExpression="#st <> :acc AND #st <> :sup AND #st <> :dec",
+                ConditionExpression="#st <> :acc AND #st <> :sup AND #st <> :dec AND #st <> :rej",
                 ExpressionAttributeNames={"#st": "status"},
                 ExpressionAttributeValues={
                     ":st": status_after,
@@ -580,12 +584,15 @@ def handle_bulk_csv_rounds(event: dict[str, Any], drive_id: str) -> dict[str, An
                     ":acc": "OFFER_ACCEPTED",
                     ":sup": "SUPERSEDED",
                     ":dec": "DECLINED",
+                    ":rej": "REJECTED",
                 },
             )
             updated_count += 1
         except ClientError as exc:
             if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
                 skipped_count += 1
+                if app.get("status") == "REJECTED":
+                    already_rejected_roll_numbers.append(roll_no)
             else:
                 raise
 
@@ -600,6 +607,7 @@ def handle_bulk_csv_rounds(event: dict[str, Any], drive_id: str) -> dict[str, An
             "skipped_count": skipped_count,
             "unknown_count": len(unknown_roll_numbers),
             "not_applied_count": len(not_applied_roll_numbers),
+            "already_rejected_count": len(already_rejected_roll_numbers),
             "invalid_count": len(invalid_rows),
         },
     )
@@ -613,6 +621,7 @@ def handle_bulk_csv_rounds(event: dict[str, Any], drive_id: str) -> dict[str, An
             "skipped_count": skipped_count,
             "unknown_roll_numbers": unknown_roll_numbers,
             "not_applied_roll_numbers": not_applied_roll_numbers,
+            "already_rejected_roll_numbers": already_rejected_roll_numbers,
             "invalid_rows": invalid_rows,
         },
     )

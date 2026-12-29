@@ -6,11 +6,21 @@ import AppShell from '../../components/AppShell';
 import SelectMenu from '../../components/SelectMenu';
 import StatusBadge from '../../components/StatusBadge';
 
+const APPLICANT_TABS = [
+  { id: 'ACTIVE', label: 'Active Candidates' },
+  { id: 'SHORTLISTED', label: 'SHORTLISTED' },
+  { id: 'SELECTED', label: 'SELECTED' },
+  { id: 'REJECTED', label: 'REJECTED' },
+  { id: 'ALL', label: 'ALL' },
+];
+const INACTIVE_ROUND_STATUSES = new Set(['REJECTED', 'DECLINED', 'SUPERSEDED']);
+
 export default function OfficerRoundsPage() {
   const { user } = useAuth();
   const [drives, setDrives] = useState([]);
   const [selectedDriveId, setSelectedDriveId] = useState('');
   const [applications, setApplications] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [csvContent, setCsvContent] = useState('');
   const [csvReport, setCsvReport] = useState(null);
   const [loadingDrives, setLoadingDrives] = useState(true);
@@ -75,6 +85,14 @@ export default function OfficerRoundsPage() {
       })),
     [drives]
   );
+
+  const filteredApplications = useMemo(() => {
+    if (statusFilter === 'ALL') return applications;
+    if (statusFilter === 'ACTIVE') {
+      return applications.filter((a) => !INACTIVE_ROUND_STATUSES.has(a.status));
+    }
+    return applications.filter((a) => a.status === statusFilter);
+  }, [applications, statusFilter]);
 
   const handleCsvFileSelect = async (file) => {
     if (!file) return;
@@ -228,6 +246,14 @@ export default function OfficerRoundsPage() {
                     </strong>
                   </p>
                 )}
+                {csvReport.already_rejected_roll_numbers?.length > 0 && (
+                  <p className="mt-1 text-zinc-700 dark:text-zinc-300">
+                    Already rejected in earlier round (skipped):{' '}
+                    <strong className="font-mono">
+                      {csvReport.already_rejected_roll_numbers.join(', ')}
+                    </strong>
+                  </p>
+                )}
                 {csvReport.invalid_rows?.length > 0 && (
                   <p className="mt-1 text-rose-700 dark:text-rose-400">
                     Invalid rows: {csvReport.invalid_rows.map((r) => `Row ${r.row}`).join(', ')}
@@ -238,10 +264,28 @@ export default function OfficerRoundsPage() {
           </section>
 
           <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+            <div className="flex flex-col gap-3 border-b border-zinc-200 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
-                Applicants ({applications.length})
+                Applicants ({filteredApplications.length}
+                {statusFilter !== 'ALL' ? ` of ${applications.length}` : ''})
               </h2>
+
+              <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+                {APPLICANT_TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      statusFilter === tab.id
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {loadingApps ? (
@@ -249,9 +293,11 @@ export default function OfficerRoundsPage() {
                 <div className="h-8 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
                 <div className="h-8 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
               </div>
-            ) : applications.length === 0 ? (
+            ) : filteredApplications.length === 0 ? (
               <div className="px-6 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                No students have applied to this drive yet.
+                {applications.length === 0
+                  ? 'No students have applied to this drive yet.'
+                  : `No applicants in ${statusFilter} view.`}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -267,7 +313,7 @@ export default function OfficerRoundsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-                    {applications.map((app) => {
+                    {filteredApplications.map((app) => {
                       const stu = app.snapshot?.student || {};
                       return (
                         <tr

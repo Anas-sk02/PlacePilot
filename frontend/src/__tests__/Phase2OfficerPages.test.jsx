@@ -174,4 +174,51 @@ describe('Phase 2 Officer Portals', () => {
     expect(screen.queryByText('Draft Co')).not.toBeInTheDocument();
     expect(screen.getByText('Live Co')).toBeInTheDocument();
   });
+
+  it('hides REJECTED applicants under Active Candidates tab on OfficerRoundsPage', async () => {
+    const user = userEvent.setup();
+    apiRequest.mockImplementation(async (path) => {
+      if (path === '/officer/drives') {
+        return {
+          drives: [
+            { drive_id: 'd-1', company_name: 'Acme Corp', role: 'SDE', status: 'PUBLISHED' },
+          ],
+        };
+      }
+      if (path === '/officer/drives/d-1/applications') {
+        return {
+          applications: [
+            {
+              student_id: 'stu-1',
+              status: 'SHORTLISTED',
+              current_round: 'OA',
+              snapshot: { student: { roll_no: '22CSE101', name: 'Aarav', branch: 'CSE', cgpa: 8.5 } },
+            },
+            {
+              student_id: 'stu-2',
+              status: 'REJECTED',
+              current_round: 'OA',
+              snapshot: { student: { roll_no: '22CSE102', name: 'Vihaan', branch: 'CSE', cgpa: 7.2 } },
+            },
+          ],
+        };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialUser={OFFICER_USER}>
+          <OfficerRoundsPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Aarav')).toBeInTheDocument();
+    expect(screen.queryByText('Vihaan')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'REJECTED' }));
+    expect(screen.getByText('Vihaan')).toBeInTheDocument();
+    expect(screen.queryByText('Aarav')).not.toBeInTheDocument();
+  });
 });
