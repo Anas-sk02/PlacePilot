@@ -124,7 +124,7 @@ def _build_prompt(pdf_text: str, custom_fields: list[dict[str, Any]]) -> str:
         "company job description PDF. Extract ONLY facts explicitly stated in the text. "
         "If a numeric criterion (min_cgpa, min_10th_pct, min_12th_pct, max_active_backlogs, ctc_lpa) "
         "is not mentioned, set it to null and add a brief note in warnings. "
-        "Normalize branch names to short uppercase codes like CSE, IT, ECE, EEE, ME, CE. "
+        "Normalize branch names to short uppercase codes like CSE, IT, ECE, EEE, ME, CE; if all branches are allowed, return an empty array []. "
         "Only emit custom_rules using field keys from the defined college custom fields below when applicable.\n\n"
         f"Defined college custom fields: {fields_desc}\n\n"
         f"Job Description Text:\n{pdf_text}"

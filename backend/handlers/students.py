@@ -36,6 +36,7 @@ from common.db import (
     utc_now_iso,
     write_audit,
 )
+from common.rule_engine import normalize_branch
 
 LOGGER = logging.getLogger(__name__)
 
@@ -359,7 +360,10 @@ def handle_put_me(event: dict[str, Any]) -> dict[str, Any]:
         if branch is None:
             updates["branch"] = None
         elif isinstance(branch, str) and branch.strip():
-            updates["branch"] = branch.strip().upper()
+            norm_b = normalize_branch(branch)
+            if not norm_b:
+                raise AuthError(400, "VALIDATION_ERROR", "branch must be a non-empty string.")
+            updates["branch"] = norm_b
         else:
             raise AuthError(400, "VALIDATION_ERROR", "branch must be a non-empty string.")
 

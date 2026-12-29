@@ -728,3 +728,59 @@ def test_phase3_rbac_and_extract_edge_cases(aws_env, monkeypatch):
     assert bad_sim["statusCode"] == 400
 
 
+def test_drive_and_student_branch_aliases_and_all_normalization(aws_env):
+    """Saving ALL collapses allowed_branches to []; saving student 'Compter Science' normalizes to 'CSE'."""
+    seed_cognito_student(aws_env, sub="stu-cs", email="cs@college.edu", name="CS Student")
+    put_me = students_handler(
+        make_api_event(
+            "PUT",
+            "/me",
+            sub="stu-cs",
+            groups=["Student"],
+            body={
+                "roll_no": "22CSE555",
+                "branch": "Compter Science",
+                "passing_year": 2026,
+                "cgpa": 8.0,
+                "tenth_pct": 80,
+                "twelfth_pct": 80,
+                "active_backlogs": 0,
+                "resume_s3_key": "resumes/stu-cs/r1.pdf",
+                "marksheet_s3_key": "marksheets/stu-cs/m1.pdf",
+            },
+        ),
+        None,
+    )
+    assert put_me["statusCode"] == 200
+    assert json.loads(put_me["body"])["profile"]["branch"] == "CSE"
+
+    all_drv = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives",
+            sub="off-1",
+            groups=["Officer"],
+            body=_drive_payload(rules={"allowed_branches": ["ALL"]}),
+        ),
+        None,
+    )
+    assert all_drv["statusCode"] == 201
+    assert json.loads(all_drv["body"])["drive"]["rules"]["allowed_branches"] == []
+
+    fullform_drv = drives_handler(
+        make_api_event(
+            "POST",
+            "/officer/drives",
+            sub="off-1",
+            groups=["Officer"],
+            body=_drive_payload(
+                rules={"allowed_branches": ["Computer Science and Engineering", "Information Technology"]}
+            ),
+        ),
+        None,
+    )
+    assert fullform_drv["statusCode"] == 201
+    assert json.loads(fullform_drv["body"])["drive"]["rules"]["allowed_branches"] == ["CSE", "IT"]
+
+
+

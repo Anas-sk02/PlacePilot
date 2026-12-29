@@ -40,7 +40,7 @@ from common.pdf_extractor import (
     extract_draft_rules_with_gemini,
     extract_text_from_pdf_bytes,
 )
-from common.rule_engine import evaluate_eligibility
+from common.rule_engine import evaluate_eligibility, normalize_allowed_branches
 
 LOGGER = logging.getLogger(__name__)
 VALID_CUSTOM_OPS = {">=", "<=", ">", "<", "==", "!=", "in"}
@@ -114,16 +114,10 @@ def _validate_rule_group(raw: Any, allow_nested_any_of: bool = False) -> dict[st
     if branches_raw is None:
         cleaned["allowed_branches"] = []
     elif isinstance(branches_raw, list):
-        norm_branches: list[str] = []
-        seen_b: set[str] = set()
         for b in branches_raw:
             if not isinstance(b, str) or not b.strip():
                 raise AuthError(400, "VALIDATION_ERROR", "allowed_branches must contain non-empty strings.")
-            norm = b.strip().upper()
-            if norm not in seen_b:
-                seen_b.add(norm)
-                norm_branches.append(norm)
-        cleaned["allowed_branches"] = norm_branches
+        cleaned["allowed_branches"] = normalize_allowed_branches(branches_raw)
     else:
         raise AuthError(400, "VALIDATION_ERROR", "allowed_branches must be a list.")
 

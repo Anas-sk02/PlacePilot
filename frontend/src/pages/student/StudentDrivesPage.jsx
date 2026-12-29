@@ -345,7 +345,12 @@ export default function StudentDrivesPage() {
                       <div>
                         Branches:{' '}
                         <strong>
-                          {rules.allowed_branches?.length ? rules.allowed_branches.join(', ') : 'All'}
+                          {!rules.allowed_branches?.length ||
+                          rules.allowed_branches.some((b) =>
+                            ['ALL', 'ALL BRANCHES', 'ANY', '*'].includes(String(b).trim().toUpperCase())
+                          )
+                            ? 'All'
+                            : rules.allowed_branches.join(', ')}
                         </strong>
                       </div>
                       <div>

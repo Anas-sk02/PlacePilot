@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import difflib
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -18,6 +20,139 @@ MANDATORY_STUDENT_FIELDS: tuple[str, ...] = (
     "resume_s3_key",
     "marksheet_s3_key",
 )
+
+ALL_BRANCH_TOKENS: set[str] = {
+    "ALL",
+    "ALL BRANCH",
+    "ALL BRANCHES",
+    "ANY",
+    "ANY BRANCH",
+    "ANY BRANCHES",
+    "ALL ENGINEERING",
+    "ALL ENGINEERING BRANCHES",
+    "ALL STREAMS",
+    "OPEN TO ALL",
+    "EVERY BRANCH",
+    "*",
+}
+
+BRANCH_PHRASE_MAP: dict[str, str] = {
+    # CSE
+    "CS": "CSE",
+    "CSE": "CSE",
+    "COMPUTER SCIENCE": "CSE",
+    "COMPUTER SCIENCE ENGINEERING": "CSE",
+    "COMPUTER SCIENCE AND ENGINEERING": "CSE",
+    "COMPUTER ENGINEERING": "CSE",
+    "COMPUTING": "CSE",
+    "COMPS": "CSE",
+    "COMPTER SCIENCE": "CSE",
+    "COMPUTER SC": "CSE",
+    # IT
+    "IT": "IT",
+    "INFORMATION TECHNOLOGY": "IT",
+    "INFO TECH": "IT",
+    "INFORMATION TECH": "IT",
+    # ECE
+    "ECE": "ECE",
+    "ELECTRONICS AND COMMUNICATION": "ECE",
+    "ELECTRONICS AND COMMUNICATION ENGINEERING": "ECE",
+    "ELECTRONICS COMMUNICATION": "ECE",
+    "ELECTRONICS AND TELECOMMUNICATION": "ECE",
+    "ELECTRONICS AND TELECOMMUNICATIONS": "ECE",
+    "ETC": "ECE",
+    "ENTC": "ECE",
+    # EEE / EE
+    "EEE": "EEE",
+    "EE": "EEE",
+    "ELECTRICAL": "EEE",
+    "ELECTRICAL ENGINEERING": "EEE",
+    "ELECTRICAL AND ELECTRONICS": "EEE",
+    "ELECTRICAL AND ELECTRONICS ENGINEERING": "EEE",
+    # ME
+    "ME": "ME",
+    "MECH": "ME",
+    "MECHANICAL": "ME",
+    "MECHANICAL ENGINEERING": "ME",
+    # CE
+    "CE": "CE",
+    "CIVIL": "CE",
+    "CIVIL ENGINEERING": "CE",
+    # AI / DS variants
+    "AIML": "AIML",
+    "AI ML": "AIML",
+    "AI AND ML": "AIML",
+    "ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING": "AIML",
+    "AIDS": "AIDS",
+    "AI DS": "AIDS",
+    "AI AND DS": "AIDS",
+    "ARTIFICIAL INTELLIGENCE AND DATA SCIENCE": "AIDS",
+    "DATA SCIENCE": "AIDS",
+    # Other core branches
+    "CHE": "CHE",
+    "CHEM": "CHE",
+    "CHEMICAL": "CHE",
+    "CHEMICAL ENGINEERING": "CHE",
+    "AE": "AE",
+    "AERO": "AE",
+    "AEROSPACE": "AE",
+    "AEROSPACE ENGINEERING": "AE",
+    "AERONAUTICAL": "AE",
+    "AERONAUTICAL ENGINEERING": "AE",
+    "BT": "BIOTECH",
+    "BIOTECH": "BIOTECH",
+    "BIOTECHNOLOGY": "BIOTECH",
+}
+
+_LONG_BRANCH_PHRASES: list[str] = [k for k in BRANCH_PHRASE_MAP if len(k) >= 6]
+_DEGREE_PREFIX_RE = re.compile(r"^(B\.?\s*TECH|B\.?\s*E|M\.?\s*TECH|B\.?\s*SC)\s+")
+
+
+def _clean_branch_text(raw: str) -> str:
+    text = raw.upper().replace("&", " AND ")
+    text = re.sub(r"[^A-Z0-9* ]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    text = _DEGREE_PREFIX_RE.sub("", text).strip()
+    return text
+
+
+def is_all_branches_token(raw: Any) -> bool:
+    if not isinstance(raw, str):
+        return False
+    return _clean_branch_text(raw) in ALL_BRANCH_TOKENS
+
+
+def normalize_branch(raw: Any) -> str:
+    """Normalize branch abbreviations, full names, degree prefixes, and minor typos."""
+    if raw is None:
+        return ""
+    cleaned = _clean_branch_text(str(raw))
+    if not cleaned:
+        return ""
+    if cleaned in BRANCH_PHRASE_MAP:
+        return BRANCH_PHRASE_MAP[cleaned]
+    if len(cleaned) >= 6:
+        close = difflib.get_close_matches(cleaned, _LONG_BRANCH_PHRASES, n=1, cutoff=0.84)
+        if close:
+            return BRANCH_PHRASE_MAP[close[0]]
+    return cleaned
+
+
+def normalize_allowed_branches(raw_list: list[Any]) -> list[str]:
+    """Normalize allowed_branches list; return [] (unrestricted) if any wildcard like ALL is present."""
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for item in raw_list:
+        raw_str = str(item).strip()
+        if not raw_str:
+            continue
+        if is_all_branches_token(raw_str):
+            return []
+        norm = normalize_branch(raw_str)
+        if norm and norm not in seen:
+            seen.add(norm)
+            normalized.append(norm)
+    return normalized
 
 
 def _is_missing(value: Any) -> bool:
@@ -162,8 +297,8 @@ def _evaluate_rule_group(student: dict[str, Any], rules: dict[str, Any]) -> list
 
     allowed_branches = rules.get("allowed_branches") or []
     if allowed_branches:
-        norm_allowed = [str(b).strip().upper() for b in allowed_branches if str(b).strip()]
-        s_branch = str(student.get("branch") or "").strip().upper()
+        norm_allowed = normalize_allowed_branches(allowed_branches)
+        s_branch = normalize_branch(student.get("branch") or "")
         if norm_allowed and s_branch not in norm_allowed:
             reasons.append(
                 f"Branch {s_branch} is not in allowed branches [{', '.join(norm_allowed)}]"

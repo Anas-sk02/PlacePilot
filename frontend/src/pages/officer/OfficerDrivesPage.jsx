@@ -725,11 +725,11 @@ export default function OfficerDrivesPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Allowed Branches (comma-separated, blank = all)
+                    Allowed Branches (comma-separated, blank or ALL = all)
                   </label>
                   <input
                     type="text"
-                    placeholder="CSE, IT, ECE"
+                    placeholder="ALL or CSE, IT, ECE"
                     value={form.allowed_branches}
                     onChange={(e) => setForm({ ...form, allowed_branches: e.target.value })}
                     className={`${INPUT_CLASS} uppercase`}

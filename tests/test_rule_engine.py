@@ -262,3 +262,41 @@ def test_any_of_custom_rule_missing_triggers_information_required():
     res = evaluate_eligibility(student, rules, 10.0)
     assert res["status"] == "INFORMATION_REQUIRED"
     assert "gate_score" in res["reasons"][0]
+
+
+def test_all_branches_wildcard_and_fullform_branch_normalization():
+    """ALL/All Branches/* allow every branch; full forms and typos (e.g. Compter Science) normalize cleanly."""
+    for wildcard in [["ALL"], ["All Branches"], ["any"], ["*"]]:
+        res = evaluate_eligibility(
+            _verified_student(branch="CSE"),
+            _base_rules(allowed_branches=wildcard),
+            10.0,
+        )
+        assert res["status"] == "ELIGIBLE"
+
+    for student_branch, allowed in [
+        ("Compter Science", ["CSE"]),
+        ("Computer Science and Engineering", ["CSE"]),
+        ("B.Tech CSE", ["Computer Science"]),
+        ("Information Technology", ["IT"]),
+        ("Electronics and Communication Engineering", ["ECE"]),
+        ("Electrical Engineering", ["EEE"]),
+        ("Mechanical Engineering", ["ME"]),
+    ]:
+        res = evaluate_eligibility(
+            _verified_student(branch=student_branch),
+            _base_rules(allowed_branches=allowed),
+            10.0,
+        )
+        assert res["status"] == "ELIGIBLE", f"Failed matching {student_branch} against {allowed}"
+
+    # Distinct branches still fail accurately
+    mismatch = evaluate_eligibility(
+        _verified_student(branch="Civil Engineering"),
+        _base_rules(allowed_branches=["Computer Science", "Information Technology"]),
+        10.0,
+    )
+    assert mismatch["status"] == "NOT_ELIGIBLE"
+    assert "CE" in mismatch["reasons"][0]
+    assert "CSE, IT" in mismatch["reasons"][0]
+

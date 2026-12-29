@@ -473,7 +473,7 @@ export default function StudentProfilePage() {
                       type="text"
                       value={form.branch}
                       onChange={(e) => setForm({ ...form, branch: e.target.value })}
-                      placeholder="e.g. CSE"
+                      placeholder="e.g. CSE or Computer Science"
                       className={`${INPUT_CLASS} uppercase`}
                     />
                   </div>
