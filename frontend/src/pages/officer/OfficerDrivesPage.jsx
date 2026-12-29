@@ -51,6 +51,9 @@ function parseList(str) {
     .filter(Boolean);
 }
 
+const INPUT_CLASS =
+  'mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white';
+
 export default function OfficerDrivesPage() {
   const { user } = useAuth();
   const [drives, setDrives] = useState([]);
@@ -286,7 +289,9 @@ export default function OfficerDrivesPage() {
         })),
       }));
       setExtractWarnings(res.warnings || []);
-      setExtractNotice('Draft rules extracted from PDF. Review every field and set the deadline before saving.');
+      setExtractNotice(
+        'Draft rules extracted from PDF. Review every field and set the deadline before saving.'
+      );
     } catch (err) {
       setExtractError(
         err?.code === 'SCANNED_PDF_NO_TEXT'
@@ -391,22 +396,24 @@ export default function OfficerDrivesPage() {
     }
   };
 
+  const visibleDrives = drives.filter((d) => statusFilter === 'ALL' || d.status === statusFilter);
+
   return (
     <AppShell>
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Placement Drives &amp; Rule Builder
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Create draft drives, configure eligibility rules, publish to students, or close completed drives.
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Draft drives from JD PDFs, test eligibility cutoffs with What-If simulation, and publish.
           </p>
         </div>
         {form.drive_id && (
           <button
             type="button"
             onClick={resetFormState}
-            className="w-fit rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="w-fit rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             New Drive Form
           </button>
@@ -414,15 +421,15 @@ export default function OfficerDrivesPage() {
       </div>
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/60 dark:text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{notice}</span>
         </div>
       )}
@@ -430,17 +437,17 @@ export default function OfficerDrivesPage() {
       <div className="grid gap-6 lg:grid-cols-5">
         <section className="space-y-3 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-900">Configured Drives</h2>
-            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Configured Drives</h2>
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
               {['ALL', 'DRAFT', 'PUBLISHED', 'CLOSED'].map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   onClick={() => setStatusFilter(tab)}
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                     statusFilter === tab
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
                   }`}
                 >
                   {tab}
@@ -448,33 +455,37 @@ export default function OfficerDrivesPage() {
               ))}
             </div>
           </div>
+
           {loading ? (
             <div className="space-y-3">
-              <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
-              <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
+              <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+              <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
             </div>
-          ) : drives.filter((d) => statusFilter === 'ALL' || d.status === statusFilter).length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+          ) : visibleDrives.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
               {drives.length === 0
                 ? 'No drives created yet. Use the rule builder form to create your first draft drive.'
                 : `No ${statusFilter} drives found.`}
             </div>
           ) : (
-            drives
-              .filter((d) => statusFilter === 'ALL' || d.status === statusFilter)
-              .map((d) => (
+            visibleDrives.map((d) => (
               <div
                 key={d.drive_id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+                className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-slate-900">{d.company_name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {d.company_name}
+                      </h3>
                       <StatusBadge status={d.status} />
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      {d.role} · <span className="tabular-nums font-medium">{d.ctc_lpa} LPA</span>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                      {d.role} ·{' '}
+                      <span className="font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                        {d.ctc_lpa} LPA
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -484,7 +495,7 @@ export default function OfficerDrivesPage() {
                     <button
                       type="button"
                       onClick={() => loadDriveIntoForm(d)}
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       Edit
                     </button>
@@ -493,7 +504,7 @@ export default function OfficerDrivesPage() {
                     <button
                       type="button"
                       onClick={() => handlePublish(d.drive_id)}
-                      className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-800"
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
                     >
                       <Send className="h-3 w-3" /> Publish
                     </button>
@@ -502,7 +513,7 @@ export default function OfficerDrivesPage() {
                     <button
                       type="button"
                       onClick={() => setCloseModalDrive(d)}
-                      className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-950 dark:text-rose-300 dark:hover:bg-rose-950/60"
                     >
                       <Lock className="h-3 w-3" /> Close Drive
                     </button>
@@ -513,30 +524,30 @@ export default function OfficerDrivesPage() {
           )}
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-3">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6 lg:col-span-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               {form.drive_id ? 'Edit Drive' : 'Create Draft Drive'}
             </h2>
             {form.pdf_s3_key && (
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 PDF attached
               </span>
             )}
           </div>
 
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+          <div className="mt-4 rounded-2xl border border-indigo-200/70 bg-indigo-50/50 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/30">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xs font-semibold text-slate-800">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
                   Company PDF Auto-Fill (Draft Rules)
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-600">
+                <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
                   Upload a digital company JD PDF (max 5 MB) to pre-fill draft criteria for review.
                 </p>
               </div>
-              <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-100">
-                <FileUp className="h-3.5 w-3.5 text-indigo-700" />
+              <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs hover:bg-indigo-50 dark:border-indigo-700 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-slate-800">
+                <FileUp className="h-3.5 w-3.5" />
                 <span>{extracting ? 'Extracting rules...' : 'Upload JD PDF'}</span>
                 <input
                   type="file"
@@ -550,21 +561,21 @@ export default function OfficerDrivesPage() {
             </div>
 
             {extractError && (
-              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+              <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{extractError}</span>
               </div>
             )}
 
             {extractNotice && (
-              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>{extractNotice}</span>
               </div>
             )}
 
             {extractWarnings.length > 0 && (
-              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-amber-800">
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-amber-800 dark:text-amber-300">
                 {extractWarnings.map((w, idx) => (
                   <li key={idx}>{w}</li>
                 ))}
@@ -572,30 +583,36 @@ export default function OfficerDrivesPage() {
             )}
           </div>
 
-          <form onSubmit={handleSave} className="mt-4 space-y-5">
+          <form onSubmit={handleSave} className="mt-5 space-y-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Company name</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Company name
+                </label>
                 <input
                   type="text"
                   required
                   value={form.company_name}
                   onChange={(e) => setForm({ ...form, company_name: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+                  className={INPUT_CLASS}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Role</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Role
+                </label>
                 <input
                   type="text"
                   required
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+                  className={INPUT_CLASS}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">CTC (LPA)</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  CTC (LPA)
+                </label>
                 <input
                   type="number"
                   step="0.01"
@@ -603,86 +620,100 @@ export default function OfficerDrivesPage() {
                   required
                   value={form.ctc_lpa}
                   onChange={(e) => setForm({ ...form, ctc_lpa: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 tabular-nums text-xs focus:border-indigo-600 focus:outline-none"
+                  className={`${INPUT_CLASS} tabular-nums`}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Location</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Location
+                </label>
                 <input
                   type="text"
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+                  className={INPUT_CLASS}
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700">Application deadline</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Application deadline
+                </label>
                 <input
                   type="datetime-local"
                   required
                   value={form.deadline}
                   onChange={(e) => setForm({ ...form, deadline: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+                  className={INPUT_CLASS}
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700">Description</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Description
+                </label>
                 <textarea
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+                  className={INPUT_CLASS}
                 />
               </div>
             </div>
 
-            <div className="border-t border-slate-200 pt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Eligibility Rules
               </h3>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Min CGPA</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Min CGPA
+                  </label>
                   <input
                     type="number"
                     step="0.01"
                     value={form.min_cgpa}
                     onChange={(e) => setForm({ ...form, min_cgpa: e.target.value })}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 tabular-nums text-xs"
+                    className={`${INPUT_CLASS} tabular-nums`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Max Backlogs</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Max Backlogs
+                  </label>
                   <input
                     type="number"
                     min="0"
                     value={form.max_active_backlogs}
                     onChange={(e) => setForm({ ...form, max_active_backlogs: e.target.value })}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 tabular-nums text-xs"
+                    className={`${INPUT_CLASS} tabular-nums`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Min 10th %</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Min 10th %
+                  </label>
                   <input
                     type="number"
                     step="0.01"
                     value={form.min_10th_pct}
                     onChange={(e) => setForm({ ...form, min_10th_pct: e.target.value })}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 tabular-nums text-xs"
+                    className={`${INPUT_CLASS} tabular-nums`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Min 12th %</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Min 12th %
+                  </label>
                   <input
                     type="number"
                     step="0.01"
                     value={form.min_12th_pct}
                     onChange={(e) => setForm({ ...form, min_12th_pct: e.target.value })}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 tabular-nums text-xs"
+                    className={`${INPUT_CLASS} tabular-nums`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Allowed Branches (comma-separated, blank = all)
                   </label>
                   <input
@@ -690,11 +721,11 @@ export default function OfficerDrivesPage() {
                     placeholder="CSE, IT, ECE"
                     value={form.allowed_branches}
                     onChange={(e) => setForm({ ...form, allowed_branches: e.target.value })}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs uppercase"
+                    className={`${INPUT_CLASS} uppercase`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Allowed Passing Years (comma-separated, blank = all)
                   </label>
                   <input
@@ -702,20 +733,20 @@ export default function OfficerDrivesPage() {
                     placeholder="2026"
                     value={form.allowed_passing_years}
                     onChange={(e) => setForm({ ...form, allowed_passing_years: e.target.value })}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 tabular-nums text-xs"
+                    className={`${INPUT_CLASS} tabular-nums`}
                   />
                 </div>
-                <label className="flex items-center gap-2 text-xs text-slate-700">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={form.allow_already_placed}
                     onChange={(e) => setForm({ ...form, allow_already_placed: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-700"
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600"
                   />
                   Allow placed students (Dream-Offer)
                 </label>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Dream-Offer Multiplier
                   </label>
                   <input
@@ -724,15 +755,15 @@ export default function OfficerDrivesPage() {
                     min="1"
                     value={form.dream_offer_multiplier}
                     onChange={(e) => setForm({ ...form, dream_offer_multiplier: e.target.value })}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 tabular-nums text-xs"
+                    className={`${INPUT_CLASS} tabular-nums`}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="border-t border-slate-200 pt-4">
+            <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                   Alternative Criteria Groups (`any_of`)
                 </span>
                 <button
@@ -743,13 +774,16 @@ export default function OfficerDrivesPage() {
                       any_of: [...form.any_of, { min_cgpa: '', min_10th_pct: '', min_12th_pct: '' }],
                     })
                   }
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-800"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Group
                 </button>
               </div>
               {form.any_of.map((grp, idx) => (
-                <div key={idx} className="mt-2 grid grid-cols-4 gap-2 rounded-lg border border-slate-200 p-2.5">
+                <div
+                  key={idx}
+                  className="mt-2 grid grid-cols-4 gap-2 rounded-xl border border-slate-200 p-2.5 dark:border-slate-800"
+                >
                   <input
                     type="number"
                     step="0.01"
@@ -761,7 +795,7 @@ export default function OfficerDrivesPage() {
                       );
                       setForm({ ...form, any_of: next });
                     }}
-                    className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
                   />
                   <input
                     type="number"
@@ -774,7 +808,7 @@ export default function OfficerDrivesPage() {
                       );
                       setForm({ ...form, any_of: next });
                     }}
-                    className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
                   />
                   <input
                     type="number"
@@ -787,14 +821,14 @@ export default function OfficerDrivesPage() {
                       );
                       setForm({ ...form, any_of: next });
                     }}
-                    className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
                   />
                   <button
                     type="button"
                     onClick={() =>
                       setForm({ ...form, any_of: form.any_of.filter((_, i) => i !== idx) })
                     }
-                    className="inline-flex items-center justify-center rounded border border-slate-200 text-rose-600 hover:bg-rose-50"
+                    className="inline-flex items-center justify-center rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:hover:bg-rose-950/60"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -802,9 +836,11 @@ export default function OfficerDrivesPage() {
               ))}
             </div>
 
-            <div className="border-t border-slate-200 pt-4">
+            <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">Custom Rules</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Custom Rules
+                </span>
                 <button
                   type="button"
                   onClick={() =>
@@ -821,13 +857,16 @@ export default function OfficerDrivesPage() {
                       ],
                     })
                   }
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-800"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Custom Rule
                 </button>
               </div>
               {form.custom_rules.map((cr, idx) => (
-                <div key={idx} className="mt-2 grid grid-cols-5 gap-2 rounded-lg border border-slate-200 p-2.5">
+                <div
+                  key={idx}
+                  className="mt-2 grid grid-cols-5 gap-2 rounded-xl border border-slate-200 p-2.5 dark:border-slate-800"
+                >
                   <input
                     type="text"
                     list="custom-fields-list"
@@ -839,7 +878,7 @@ export default function OfficerDrivesPage() {
                       );
                       setForm({ ...form, custom_rules: next });
                     }}
-                    className="rounded border border-slate-300 px-2 py-1 font-mono text-xs"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
                   />
                   <select
                     value={cr.op}
@@ -849,7 +888,7 @@ export default function OfficerDrivesPage() {
                       );
                       setForm({ ...form, custom_rules: next });
                     }}
-                    className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
                   >
                     <option value=">=">&gt;=</option>
                     <option value="<=">&lt;=</option>
@@ -867,7 +906,7 @@ export default function OfficerDrivesPage() {
                       );
                       setForm({ ...form, custom_rules: next });
                     }}
-                    className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
                   />
                   <input
                     type="text"
@@ -879,7 +918,7 @@ export default function OfficerDrivesPage() {
                       );
                       setForm({ ...form, custom_rules: next });
                     }}
-                    className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
                   />
                   <button
                     type="button"
@@ -889,7 +928,7 @@ export default function OfficerDrivesPage() {
                         custom_rules: form.custom_rules.filter((_, i) => i !== idx),
                       })
                     }
-                    className="inline-flex items-center justify-center rounded border border-slate-200 text-rose-600 hover:bg-rose-50"
+                    className="inline-flex items-center justify-center rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:hover:bg-rose-950/60"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -904,13 +943,13 @@ export default function OfficerDrivesPage() {
               </datalist>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-4 dark:border-slate-800 dark:bg-slate-950/60">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
                     What-If Eligibility Simulator
                   </h3>
-                  <p className="mt-0.5 text-[11px] text-slate-600">
+                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                     Preview how many verified students qualify under these rules without saving.
                   </p>
                 </div>
@@ -918,7 +957,7 @@ export default function OfficerDrivesPage() {
                   type="button"
                   onClick={handleSimulate}
                   disabled={simulating}
-                  className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60"
+                  className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 dark:border-indigo-700 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-slate-800"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
                   <span>{simulating ? 'Simulating...' : 'Run What-If Simulation'}</span>
@@ -926,36 +965,40 @@ export default function OfficerDrivesPage() {
               </div>
 
               {simError && (
-                <div className="mt-3 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
                   <span>{simError}</span>
                 </div>
               )}
 
               {simResult && (
-                <div className="mt-3 space-y-2.5 border-t border-slate-200 pt-3">
+                <div className="mt-3 space-y-2.5 border-t border-slate-200 pt-3 dark:border-slate-800">
                   <div className="grid gap-2.5 sm:grid-cols-3">
-                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                      <p className="text-[11px] text-slate-500">Eligible Verified</p>
-                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Eligible Verified
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900 dark:text-white">
                         {simResult.simulated_eligible_count} / {simResult.total_verified_students}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                      <p className="text-[11px] text-slate-500">Baseline Eligible</p>
-                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Baseline Eligible
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900 dark:text-white">
                         {simResult.baseline_eligible_count}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                      <p className="text-[11px] text-slate-500">Impact Delta</p>
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Impact Delta</p>
                       <p
-                        className={`mt-0.5 text-sm font-semibold tabular-nums ${
+                        className={`mt-0.5 text-sm font-bold tabular-nums ${
                           simResult.delta > 0
-                            ? 'text-emerald-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : simResult.delta < 0
-                            ? 'text-rose-700'
-                            : 'text-slate-700'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         {simResult.delta > 0 ? `+${simResult.delta}` : simResult.delta}
@@ -964,7 +1007,7 @@ export default function OfficerDrivesPage() {
                   </div>
 
                   {Object.keys(simResult.branch_breakdown || {}).length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       0 verified students qualify under these rules.
                     </p>
                   ) : (
@@ -974,7 +1017,7 @@ export default function OfficerDrivesPage() {
                         .map(([branch, count]) => (
                           <span
                             key={branch}
-                            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 tabular-nums"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 tabular-nums dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
                           >
                             {branch}: {count}
                           </span>
@@ -989,7 +1032,7 @@ export default function OfficerDrivesPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-800 disabled:opacity-60"
+                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60"
               >
                 {saving ? 'Saving...' : form.drive_id ? 'Save Changes' : 'Save Draft Drive'}
               </button>
@@ -999,15 +1042,15 @@ export default function OfficerDrivesPage() {
       </div>
 
       {closeModalDrive && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Close {closeModalDrive.company_name}?
                 </h2>
-                <p className="mt-2 text-xs text-slate-600">
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
                   Closing this drive blocks new student applications immediately. Round updates and
                   offer acceptance or decline actions will continue to work.
                 </p>
@@ -1017,14 +1060,14 @@ export default function OfficerDrivesPage() {
               <button
                 type="button"
                 onClick={() => setCloseModalDrive(null)}
-                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmClose}
-                className="rounded-lg bg-rose-700 px-4 py-2 text-xs font-medium text-white hover:bg-rose-800"
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
               >
                 Confirm Close Drive
               </button>

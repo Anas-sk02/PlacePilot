@@ -71,6 +71,24 @@ export default function StudentProfilePage() {
     loadProfile();
   }, [loadProfile]);
 
+  const completion = useMemo(() => {
+    if (!form) return { done: 0, total: 10, pct: 0 };
+    const checks = [
+      form.name.trim(),
+      form.roll_no.trim(),
+      form.branch.trim(),
+      form.passing_year !== '',
+      form.cgpa !== '',
+      form.tenth_pct !== '',
+      form.twelfth_pct !== '',
+      form.active_backlogs !== '',
+      form.marksheet_s3_key,
+      form.resume_s3_key,
+    ];
+    const done = checks.filter(Boolean).length;
+    return { done, total: checks.length, pct: Math.round((done / checks.length) * 100) };
+  }, [form]);
+
   const willResetVerification = useMemo(() => {
     if (!profile || !form || profile.verification_status !== 'VERIFIED') {
       return false;
@@ -89,8 +107,10 @@ export default function StudentProfilePage() {
       return true;
     }
     for (const field of customFields) {
-      const oldVal = profile.custom_attributes?.[field.field_key] ?? (field.field_type === 'boolean' ? false : '');
-      const newVal = form.custom_attributes?.[field.field_key] ?? (field.field_type === 'boolean' ? false : '');
+      const oldVal =
+        profile.custom_attributes?.[field.field_key] ?? (field.field_type === 'boolean' ? false : '');
+      const newVal =
+        form.custom_attributes?.[field.field_key] ?? (field.field_type === 'boolean' ? false : '');
       if (String(oldVal) !== String(newVal)) {
         return true;
       }
@@ -204,20 +224,20 @@ export default function StudentProfilePage() {
 
   return (
     <AppShell>
-      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Student Profile &amp; Documents
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Complete your verified academic record and private PDF uploads before applying to drives.
           </p>
         </div>
         {profile && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={profile.verification_status} />
             {profile.placed_status && (
-              <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Placed ({profile.highest_ctc_lpa} LPA)
               </span>
             )}
@@ -226,22 +246,22 @@ export default function StudentProfilePage() {
       </div>
 
       {loading ? (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
-          <div className="h-5 w-48 animate-pulse rounded bg-slate-200" />
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+          <div className="h-5 w-48 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="h-10 animate-pulse rounded bg-slate-100" />
-            <div className="h-10 animate-pulse rounded bg-slate-100" />
-            <div className="h-10 animate-pulse rounded bg-slate-100" />
-            <div className="h-10 animate-pulse rounded bg-slate-100" />
+            <div className="h-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
           </div>
         </div>
       ) : error && !profile ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
-          <p className="font-medium">{error}</p>
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200">
+          <p className="font-semibold">{error}</p>
           <button
             type="button"
             onClick={loadProfile}
-            className="mt-3 rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-50"
+            className="mt-3 rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900"
           >
             Retry
           </button>
@@ -250,16 +270,33 @@ export default function StudentProfilePage() {
         profile &&
         form && (
           <div className="space-y-6">
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-slate-700 dark:text-slate-200">
+                  Mandatory Profile Readiness
+                </span>
+                <span className="tabular-nums text-indigo-700 dark:text-indigo-400">
+                  {completion.done} / {completion.total} completed ({completion.pct}%)
+                </span>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500 transition-all duration-300"
+                  style={{ width: `${completion.pct}%` }}
+                />
+              </div>
+            </div>
+
             {profile.verification_status === 'PENDING' && (
-              <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <p>Your profile is awaiting Placement Officer verification.</p>
               </div>
             )}
 
             {profile.verification_status === 'VERIFIED' && (
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <p>
                   Verified by Placement Officer. Editing academic details or uploading a new marksheet
                   resets verification to PENDING. Updating your resume does not reset verification.
@@ -268,11 +305,11 @@ export default function StudentProfilePage() {
             )}
 
             {profile.verification_status === 'REJECTED' && (
-              <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <div>
-                  <p className="font-medium">Verification rejected</p>
-                  <p className="mt-0.5 text-rose-800">
+                  <p className="font-semibold">Verification rejected</p>
+                  <p className="mt-0.5 text-rose-800 dark:text-rose-300">
                     {profile.verification_remarks || 'Please review your academic records and marksheet.'}{' '}
                     Update your details and save to re-submit.
                   </p>
@@ -281,29 +318,34 @@ export default function StudentProfilePage() {
             )}
 
             {error && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <p>{error}</p>
               </div>
             )}
 
             {notice && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <p>{notice}</p>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
-              <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                <h2 className="text-base font-semibold text-slate-900">Academic Details</h2>
-                <p className="mt-1 text-xs text-slate-500">
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Academic Details
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   All fields below are required before applying to placement drives.
                 </p>
 
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="name" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="name"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       Full name
                     </label>
                     <input
@@ -312,12 +354,15 @@ export default function StudentProfilePage() {
                       required
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="email"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       Email
                     </label>
                     <input
@@ -325,12 +370,15 @@ export default function StudentProfilePage() {
                       type="email"
                       disabled
                       value={profile.email}
-                      className="mt-1.5 block w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500"
+                      className="mt-1.5 block w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="roll_no" className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="roll_no"
+                      className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       Roll number
                       {profile.roll_no && <Lock className="h-3.5 w-3.5 text-slate-400" />}
                     </label>
@@ -341,13 +389,13 @@ export default function StudentProfilePage() {
                       value={form.roll_no}
                       onChange={(e) => setForm({ ...form, roll_no: e.target.value })}
                       placeholder="e.g. 22CSE104"
-                      className={`mt-1.5 block w-full rounded-lg border px-3 py-2 font-mono text-sm uppercase focus:outline-none ${
+                      className={`mt-1.5 block w-full rounded-xl border px-3.5 py-2 font-mono text-sm uppercase focus:outline-none ${
                         profile.roll_no
-                          ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-500'
-                          : 'border-slate-300 bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15'
+                          ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400'
+                          : 'border-slate-300 bg-white text-slate-900 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
                       }`}
                     />
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {profile.roll_no
                         ? 'Locked once set. Contact your Placement Officer if a correction is needed.'
                         : 'Must be unique. Once saved, only an Officer can modify it.'}
@@ -355,7 +403,10 @@ export default function StudentProfilePage() {
                   </div>
 
                   <div>
-                    <label htmlFor="branch" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="branch"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       Branch
                     </label>
                     <input
@@ -364,12 +415,15 @@ export default function StudentProfilePage() {
                       value={form.branch}
                       onChange={(e) => setForm({ ...form, branch: e.target.value })}
                       placeholder="e.g. CSE"
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm uppercase text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="passing_year" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="passing_year"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       Passing year
                     </label>
                     <input
@@ -380,12 +434,15 @@ export default function StudentProfilePage() {
                       value={form.passing_year}
                       onChange={(e) => setForm({ ...form, passing_year: e.target.value })}
                       placeholder="2026"
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 tabular-nums text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 tabular-nums text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="cgpa" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="cgpa"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       CGPA (0 - 10)
                     </label>
                     <input
@@ -396,12 +453,15 @@ export default function StudentProfilePage() {
                       max={10}
                       value={form.cgpa}
                       onChange={(e) => setForm({ ...form, cgpa: e.target.value })}
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 tabular-nums text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 tabular-nums text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="tenth_pct" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="tenth_pct"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       10th percentage
                     </label>
                     <input
@@ -412,12 +472,15 @@ export default function StudentProfilePage() {
                       max={100}
                       value={form.tenth_pct}
                       onChange={(e) => setForm({ ...form, tenth_pct: e.target.value })}
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 tabular-nums text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 tabular-nums text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="twelfth_pct" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="twelfth_pct"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       12th percentage
                     </label>
                     <input
@@ -428,12 +491,15 @@ export default function StudentProfilePage() {
                       max={100}
                       value={form.twelfth_pct}
                       onChange={(e) => setForm({ ...form, twelfth_pct: e.target.value })}
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 tabular-nums text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 tabular-nums text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="active_backlogs" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="active_backlogs"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       Active backlogs
                     </label>
                     <input
@@ -443,16 +509,18 @@ export default function StudentProfilePage() {
                       max={50}
                       value={form.active_backlogs}
                       onChange={(e) => setForm({ ...form, active_backlogs: e.target.value })}
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 tabular-nums text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 tabular-nums text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
                 </div>
               </section>
 
-              <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                <h2 className="text-base font-semibold text-slate-900">Additional Institutional Fields</h2>
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Additional Institutional Fields
+                </h2>
                 {customFields.length === 0 ? (
-                  <p className="mt-2 text-sm text-slate-500">
+                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                     No custom fields have been defined by your Placement Officer.
                   </p>
                 ) : (
@@ -463,7 +531,7 @@ export default function StudentProfilePage() {
                         return (
                           <label
                             key={field.field_key}
-                            className="flex items-center gap-2.5 rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-700"
+                            className="flex items-center gap-2.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-700 dark:border-slate-800 dark:text-slate-200"
                           >
                             <input
                               type="checkbox"
@@ -477,7 +545,7 @@ export default function StudentProfilePage() {
                                   },
                                 })
                               }
-                              className="h-4 w-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-600"
+                              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
                             />
                             <span>{field.label}</span>
                           </label>
@@ -487,7 +555,7 @@ export default function StudentProfilePage() {
                         <div key={field.field_key}>
                           <label
                             htmlFor={`cf_${field.field_key}`}
-                            className="block text-sm font-medium text-slate-700"
+                            className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                           >
                             {field.label}
                             {field.required && <span className="ml-0.5 text-rose-600">*</span>}
@@ -506,7 +574,7 @@ export default function StudentProfilePage() {
                                 },
                               })
                             }
-                            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                            className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                           />
                         </div>
                       );
@@ -515,37 +583,41 @@ export default function StudentProfilePage() {
                 )}
               </section>
 
-              <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                <h2 className="text-base font-semibold text-slate-900">Private Documents (PDF, max 5 MB)</h2>
-                <p className="mt-1 text-xs text-slate-500">
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Private Documents (PDF, max 5 MB)
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Files are stored privately in Amazon S3 and opened with 5-minute temporary links.
                 </p>
 
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-lg border border-slate-200 p-4">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-slate-500" />
-                        <span className="text-sm font-medium text-slate-900">Marksheet PDF</span>
+                        <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Marksheet PDF
+                        </span>
                       </div>
                       {profile.marksheet_s3_key && (
                         <button
                           type="button"
                           onClick={() => handlePreviewFile('marksheet')}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-800"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                         >
                           Preview <ExternalLink className="h-3 w-3" />
                         </button>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {form.marksheet_s3_key !== profile.marksheet_s3_key
                         ? 'New marksheet staged — click Save profile to submit.'
                         : form.marksheet_s3_key
                           ? 'Marksheet attached.'
                           : 'No marksheet uploaded yet.'}
                     </p>
-                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                       <Upload className="h-3.5 w-3.5" />
                       {uploading.marksheet ? 'Uploading...' : 'Upload Marksheet PDF'}
                       <input
@@ -558,28 +630,30 @@ export default function StudentProfilePage() {
                     </label>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 p-4">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-slate-500" />
-                        <span className="text-sm font-medium text-slate-900">Resume PDF</span>
+                        <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Resume PDF
+                        </span>
                       </div>
                       {profile.resume_s3_key && (
                         <button
                           type="button"
                           onClick={() => handlePreviewFile('resume')}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-800"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                         >
                           Preview <ExternalLink className="h-3 w-3" />
                         </button>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {form.resume_s3_key
                         ? 'Resume attached. Updating resume preserves verification.'
                         : 'No resume uploaded yet.'}
                     </p>
-                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                       <Upload className="h-3.5 w-3.5" />
                       {uploading.resume ? 'Uploading...' : 'Upload Resume PDF'}
                       <input
@@ -595,8 +669,8 @@ export default function StudentProfilePage() {
               </section>
 
               {willResetVerification && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <p>
                     Saving these academic or marksheet changes will reset your verification status to
                     PENDING.
@@ -608,7 +682,7 @@ export default function StudentProfilePage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-indigo-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {saving ? 'Saving profile...' : 'Save profile'}
                 </button>

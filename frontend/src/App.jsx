@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import LandingPage from './pages/LandingPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import LoginPage from './pages/auth/LoginPage';
 import SignupPage from './pages/auth/SignupPage';
@@ -11,17 +12,18 @@ import OfficerStudentsPage from './pages/officer/OfficerStudentsPage';
 import StudentApplicationsPage from './pages/student/StudentApplicationsPage';
 import StudentDrivesPage from './pages/student/StudentDrivesPage';
 import StudentProfilePage from './pages/student/StudentProfilePage';
+import { ThemeProvider } from './theme/ThemeContext';
 
-function HomeRedirect() {
+function HomeRoute() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600 dark:bg-[#090d16] dark:text-slate-300">
         Loading session...
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LandingPage />;
   if (user.groups.includes('Officer')) return <Navigate to="/officer/dashboard" replace />;
   return <Navigate to="/student/drives" replace />;
 }
@@ -30,7 +32,7 @@ function RoleRoute({ allowedRole, children }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600 dark:bg-[#090d16] dark:text-slate-300">
         Loading session...
       </div>
     );
@@ -39,7 +41,7 @@ function RoleRoute({ allowedRole, children }) {
     return <Navigate to="/login" replace />;
   }
   if (!user.groups.includes(allowedRole)) {
-    return <HomeRedirect />;
+    return <HomeRoute />;
   }
   return children;
 }
@@ -47,7 +49,7 @@ function RoleRoute({ allowedRole, children }) {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/" element={<HomeRoute />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/verify-otp" element={<VerifyOtpPage />} />
@@ -110,17 +112,19 @@ export function AppRoutes() {
         }
       />
 
-      <Route path="*" element={<HomeRedirect />} />
+      <Route path="*" element={<HomeRoute />} />
     </Routes>
   );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

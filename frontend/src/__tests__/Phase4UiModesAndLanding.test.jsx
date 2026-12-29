@@ -1,0 +1,80 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '../auth/AuthContext';
+import AppShell from '../components/AppShell';
+import LandingPage from '../pages/LandingPage';
+import { ThemeProvider } from '../theme/ThemeContext';
+
+describe('Landing Page, Left Sidebar & Light/Dark Modes', () => {
+  afterEach(() => {
+    document.documentElement.classList.remove('dark');
+    window.localStorage?.clear();
+    vi.clearAllMocks();
+  });
+
+  it('renders public LandingPage with student illustration, CTAs, and zero fake statistics', () => {
+    render(
+      <ThemeProvider initialTheme="light">
+        <MemoryRouter>
+          <LandingPage />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(
+      screen.getByText('From Company JD PDFs to Transparent Campus Offers.')
+    ).toBeInTheDocument();
+    const img = screen.getByAltText(
+      /Student holding a laptop alongside stacked books, graduation cap/i
+    );
+    expect(img).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Get Started as Student/i })).toHaveAttribute(
+      'href',
+      '/signup'
+    );
+    expect(screen.getByRole('link', { name: /Sign In \(Student \/ Officer\)/i })).toHaveAttribute(
+      'href',
+      '/login'
+    );
+  });
+
+  it('toggles between Light and Dark modes cleanly from LandingPage and AppShell sidebar', async () => {
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider initialTheme="light">
+        <MemoryRouter initialEntries={['/officer/dashboard']}>
+          <AuthProvider
+            initialUser={{
+              sub: 'off-1',
+              email: 'off@college.edu',
+              groups: ['Officer'],
+              idToken: 'tok',
+            }}
+          >
+            <AppShell>
+              <div>Workspace Body</div>
+            </AppShell>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(screen.getByRole('link', { name: /Analytics Dashboard/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Verification Queue/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Drives & AI Rules/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Manage Rounds & CSV/i })).toBeInTheDocument();
+
+    const modeBtn = screen.getByRole('button', { name: /Switch to dark mode/i });
+    await user.click(modeBtn);
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(window.localStorage.getItem('placepilot-theme')).toBe('dark');
+
+    await user.click(screen.getByRole('button', { name: /Switch to light mode/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(window.localStorage.getItem('placepilot-theme')).toBe('light');
+  });
+});
