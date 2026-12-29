@@ -527,6 +527,26 @@ export default function OfficerStudentsPage() {
               </button>
               <button
                 type="button"
+                disabled={!selectedStudent.tenth_marksheet_s3_key}
+                onClick={() =>
+                  handlePreviewStudentFile(selectedStudent.student_id, 'tenth_marksheet')
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              >
+                Preview 10th Marksheet <ExternalLink className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!selectedStudent.twelfth_marksheet_s3_key}
+                onClick={() =>
+                  handlePreviewStudentFile(selectedStudent.student_id, 'twelfth_marksheet')
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              >
+                Preview 12th Marksheet <ExternalLink className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
                 disabled={!selectedStudent.resume_s3_key}
                 onClick={() => handlePreviewStudentFile(selectedStudent.student_id, 'resume')}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"

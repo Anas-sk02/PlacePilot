@@ -50,6 +50,8 @@ ALLOWED_STUDENT_EDIT_FIELDS = {
     "active_backlogs",
     "resume_s3_key",
     "marksheet_s3_key",
+    "tenth_marksheet_s3_key",
+    "twelfth_marksheet_s3_key",
     "custom_attributes",
 }
 
@@ -73,7 +75,16 @@ VERIFICATION_RESET_FIELDS = {
     "twelfth_pct",
     "active_backlogs",
     "marksheet_s3_key",
+    "tenth_marksheet_s3_key",
+    "twelfth_marksheet_s3_key",
     "custom_attributes",
+}
+
+STUDENT_FILE_SPECS: dict[str, tuple[str, str]] = {
+    "resume": ("resumes", "resume_s3_key"),
+    "marksheet": ("marksheets", "marksheet_s3_key"),
+    "tenth_marksheet": ("tenth-marksheets", "tenth_marksheet_s3_key"),
+    "twelfth_marksheet": ("twelfth-marksheets", "twelfth_marksheet_s3_key"),
 }
 
 FIELD_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
@@ -228,14 +239,15 @@ def handle_post_me_upload_url(event: dict[str, Any]) -> dict[str, Any]:
     content_type = body.get("content_type")
     file_size = body.get("file_size")
 
-    if file_type not in {"resume", "marksheet"}:
-        raise AuthError(400, "VALIDATION_ERROR", "file_type must be 'resume' or 'marksheet'.")
+    if file_type not in STUDENT_FILE_SPECS:
+        valid_types = ", ".join(sorted(STUDENT_FILE_SPECS))
+        raise AuthError(400, "VALIDATION_ERROR", f"file_type must be one of: {valid_types}.")
     if content_type != "application/pdf":
         raise AuthError(400, "VALIDATION_ERROR", "content_type must be 'application/pdf'.")
     if file_size is not None:
         _validate_int(file_size, "file_size", 1, MAX_PDF_BYTES)
 
-    folder = "resumes" if file_type == "resume" else "marksheets"
+    folder, _key_field = STUDENT_FILE_SPECS[file_type]
     s3_key = f"{folder}/{student_id}/{uuid.uuid4().hex}.pdf"
     upload_url = create_presigned_put_url(
         s3_key,
@@ -257,11 +269,12 @@ def handle_get_me_file_url(event: dict[str, Any]) -> dict[str, Any]:
     student_id = require_student(event)
     params = event.get("queryStringParameters") or {}
     file_type = params.get("type")
-    if file_type not in {"resume", "marksheet"}:
+    if file_type not in STUDENT_FILE_SPECS:
+        valid_types = ", ".join(sorted(STUDENT_FILE_SPECS))
         raise AuthError(
             400,
             "VALIDATION_ERROR",
-            "Query parameter 'type' must be 'resume' or 'marksheet'.",
+            f"Query parameter 'type' must be one of: {valid_types}.",
         )
 
     students_table = get_table("STUDENTS_TABLE")
@@ -269,7 +282,7 @@ def handle_get_me_file_url(event: dict[str, Any]) -> dict[str, Any]:
     if not student:
         return error_response(404, "STUDENT_NOT_FOUND", "Student profile not found.")
 
-    key_field = "resume_s3_key" if file_type == "resume" else "marksheet_s3_key"
+    _folder, key_field = STUDENT_FILE_SPECS[file_type]
     s3_key = student.get(key_field)
     if not s3_key:
         return error_response(404, "FILE_NOT_UPLOADED", f"No {file_type} uploaded yet.")
@@ -385,15 +398,11 @@ def handle_put_me(event: dict[str, Any]) -> dict[str, Any]:
             else _validate_int(body["active_backlogs"], "active_backlogs", 0, 50)
         )
 
-    if "resume_s3_key" in body:
-        updates["resume_s3_key"] = _validate_student_s3_key(
-            body["resume_s3_key"], student_id, "resumes", "resume_s3_key"
-        )
-
-    if "marksheet_s3_key" in body:
-        updates["marksheet_s3_key"] = _validate_student_s3_key(
-            body["marksheet_s3_key"], student_id, "marksheets", "marksheet_s3_key"
-        )
+    for _ftype, (folder, key_col) in STUDENT_FILE_SPECS.items():
+        if key_col in body:
+            updates[key_col] = _validate_student_s3_key(
+                body[key_col], student_id, folder, key_col
+            )
 
     if "custom_attributes" in body:
         updates["custom_attributes"] = _validate_custom_attributes(
@@ -675,11 +684,12 @@ def handle_get_officer_student_file_url(
 
     params = event.get("queryStringParameters") or {}
     file_type = params.get("type")
-    if file_type not in {"resume", "marksheet"}:
+    if file_type not in STUDENT_FILE_SPECS:
+        valid_types = ", ".join(sorted(STUDENT_FILE_SPECS))
         raise AuthError(
             400,
             "VALIDATION_ERROR",
-            "Query parameter 'type' must be 'resume' or 'marksheet'.",
+            f"Query parameter 'type' must be one of: {valid_types}.",
         )
 
     students_table = get_table("STUDENTS_TABLE")
@@ -687,7 +697,7 @@ def handle_get_officer_student_file_url(
     if not student:
         return error_response(404, "STUDENT_NOT_FOUND", "Student not found.")
 
-    key_field = "resume_s3_key" if file_type == "resume" else "marksheet_s3_key"
+    _folder, key_field = STUDENT_FILE_SPECS[file_type]
     s3_key = student.get(key_field)
     if not s3_key:
         return error_response(404, "FILE_NOT_UPLOADED", f"Student has not uploaded a {file_type}.")

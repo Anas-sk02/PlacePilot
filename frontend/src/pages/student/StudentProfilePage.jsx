@@ -37,9 +37,50 @@ function toFormState(profile, customFields) {
     active_backlogs: profile.active_backlogs ?? '',
     resume_s3_key: profile.resume_s3_key || null,
     marksheet_s3_key: profile.marksheet_s3_key || null,
+    tenth_marksheet_s3_key: profile.tenth_marksheet_s3_key || null,
+    twelfth_marksheet_s3_key: profile.twelfth_marksheet_s3_key || null,
     custom_attributes: customAttrs,
   };
 }
+
+const DOCUMENT_SLOTS = [
+  {
+    fileType: 'marksheet',
+    keyField: 'marksheet_s3_key',
+    title: 'College / Latest Marksheet PDF',
+    badge: 'Required',
+    uploadLabel: 'Upload Marksheet PDF',
+    hintSaved: 'Marksheet attached.',
+    hintEmpty: 'No marksheet uploaded yet.',
+  },
+  {
+    fileType: 'resume',
+    keyField: 'resume_s3_key',
+    title: 'Resume PDF',
+    badge: 'Required',
+    uploadLabel: 'Upload Resume PDF',
+    hintSaved: 'Resume attached. Updating resume preserves verification.',
+    hintEmpty: 'No resume uploaded yet.',
+  },
+  {
+    fileType: 'tenth_marksheet',
+    keyField: 'tenth_marksheet_s3_key',
+    title: '10th Marksheet PDF',
+    badge: 'Optional',
+    uploadLabel: 'Upload 10th Marksheet PDF',
+    hintSaved: '10th marksheet attached.',
+    hintEmpty: 'Optional — upload if required by company verification.',
+  },
+  {
+    fileType: 'twelfth_marksheet',
+    keyField: 'twelfth_marksheet_s3_key',
+    title: '12th Marksheet PDF',
+    badge: 'Optional',
+    uploadLabel: 'Upload 12th Marksheet PDF',
+    hintSaved: '12th marksheet attached.',
+    hintEmpty: 'Optional — upload if required by company verification.',
+  },
+];
 
 const INPUT_CLASS =
   'mt-1.5 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400';
@@ -51,7 +92,12 @@ export default function StudentProfilePage() {
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState({ resume: false, marksheet: false });
+  const [uploading, setUploading] = useState({
+    resume: false,
+    marksheet: false,
+    tenth_marksheet: false,
+    twelfth_marksheet: false,
+  });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -105,7 +151,9 @@ export default function StudentProfilePage() {
       compare(profile.tenth_pct, form.tenth_pct) ||
       compare(profile.twelfth_pct, form.twelfth_pct) ||
       compare(profile.active_backlogs, form.active_backlogs) ||
-      compare(profile.marksheet_s3_key, form.marksheet_s3_key)
+      compare(profile.marksheet_s3_key, form.marksheet_s3_key) ||
+      compare(profile.tenth_marksheet_s3_key, form.tenth_marksheet_s3_key) ||
+      compare(profile.twelfth_marksheet_s3_key, form.twelfth_marksheet_s3_key)
     ) {
       return true;
     }
@@ -121,12 +169,20 @@ export default function StudentProfilePage() {
     return false;
   }, [profile, form, customFields]);
 
-  const handleFileUpload = async (fileType, file) => {
+  const handleFileUpload = async (fileType, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
     setError('');
     setNotice('');
-    if (file.type !== 'application/pdf') {
-      setError('Only PDF files are accepted.');
+    const isPdfMime = !file.type || file.type === 'application/pdf';
+    const isPdfExt = file.name?.toLowerCase().endsWith('.pdf');
+    if (!isPdfMime || (!isPdfExt && file.type !== 'application/pdf')) {
+      setError('Only PDF files (.pdf) are accepted.');
+      return;
+    }
+    if (file.size < 1) {
+      setError('Uploaded PDF file is empty.');
       return;
     }
     if (file.size > MAX_PDF_BYTES) {
@@ -134,6 +190,7 @@ export default function StudentProfilePage() {
       return;
     }
 
+    const slot = DOCUMENT_SLOTS.find((s) => s.fileType === fileType);
     setUploading((prev) => ({ ...prev, [fileType]: true }));
     try {
       const { upload_url, s3_key } = await apiRequest('/me/upload-url', {
@@ -146,15 +203,14 @@ export default function StudentProfilePage() {
         },
       });
       await uploadPdfToPresignedUrl(upload_url, file);
-      const keyField = fileType === 'resume' ? 'resume_s3_key' : 'marksheet_s3_key';
-      setForm((prev) => ({ ...prev, [keyField]: s3_key }));
+      setForm((prev) => ({ ...prev, [slot.keyField]: s3_key }));
       setNotice(
         fileType === 'resume'
           ? 'Resume uploaded. Click Save profile to attach it (does not reset verification).'
-          : 'Marksheet uploaded. Click Save profile to apply.'
+          : `${slot.title} uploaded. Click Save profile to apply.`
       );
     } catch (err) {
-      setError(err?.message || `Failed to upload ${fileType}.`);
+      setError(err?.message || `Failed to upload ${slot?.title || fileType}.`);
     } finally {
       setUploading((prev) => ({ ...prev, [fileType]: false }));
     }
@@ -199,6 +255,8 @@ export default function StudentProfilePage() {
         active_backlogs: form.active_backlogs !== '' ? Number(form.active_backlogs) : null,
         resume_s3_key: form.resume_s3_key,
         marksheet_s3_key: form.marksheet_s3_key,
+        tenth_marksheet_s3_key: form.tenth_marksheet_s3_key,
+        twelfth_marksheet_s3_key: form.twelfth_marksheet_s3_key,
         custom_attributes: customPayload,
       };
 
@@ -593,79 +651,63 @@ export default function StudentProfilePage() {
                 </p>
 
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-lg border border-zinc-200 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-                        <span className="text-xs font-semibold text-zinc-900 dark:text-white">
-                          Marksheet PDF
-                        </span>
+                  {DOCUMENT_SLOTS.map((slot) => {
+                    const staged = form[slot.keyField] !== profile[slot.keyField] && form[slot.keyField];
+                    const attached = Boolean(form[slot.keyField]);
+                    const savedOnServer = Boolean(profile[slot.keyField]);
+                    return (
+                      <div
+                        key={slot.fileType}
+                        className="rounded-lg border border-zinc-200 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-950/50"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
+                            <span className="text-xs font-semibold text-zinc-900 dark:text-white">
+                              {slot.title}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                slot.badge === 'Required'
+                                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                  : 'bg-zinc-200/80 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                              }`}
+                            >
+                              {slot.badge}
+                            </span>
+                          </div>
+                          {savedOnServer && (
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewFile(slot.fileType)}
+                              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-zinc-900 underline dark:text-zinc-100"
+                            >
+                              Preview <ExternalLink className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                        <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                          {staged
+                            ? `New ${slot.title} uploaded — click Save profile to submit.`
+                            : attached
+                              ? slot.hintSaved
+                              : slot.hintEmpty}
+                        </p>
+                        <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+                          <Upload className="h-3.5 w-3.5" />
+                          {uploading[slot.fileType] ? 'Uploading...' : slot.uploadLabel}
+                          <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            aria-label={slot.uploadLabel}
+                            disabled={uploading[slot.fileType]}
+                            onChange={(e) => handleFileUpload(slot.fileType, e)}
+                            className="sr-only"
+                          />
+                        </label>
                       </div>
-                      {profile.marksheet_s3_key && (
-                        <button
-                          type="button"
-                          onClick={() => handlePreviewFile('marksheet')}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-zinc-900 underline dark:text-zinc-100"
-                        >
-                          Preview <ExternalLink className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      {form.marksheet_s3_key !== profile.marksheet_s3_key
-                        ? 'New marksheet staged — click Save profile to submit.'
-                        : form.marksheet_s3_key
-                          ? 'Marksheet attached.'
-                          : 'No marksheet uploaded yet.'}
-                    </p>
-                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
-                      <Upload className="h-3.5 w-3.5" />
-                      {uploading.marksheet ? 'Uploading...' : 'Upload Marksheet PDF'}
-                      <input
-                        type="file"
-                        accept="application/pdf"
-                        disabled={uploading.marksheet}
-                        onChange={(e) => handleFileUpload('marksheet', e.target.files?.[0])}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="rounded-lg border border-zinc-200 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-                        <span className="text-xs font-semibold text-zinc-900 dark:text-white">
-                          Resume PDF
-                        </span>
-                      </div>
-                      {profile.resume_s3_key && (
-                        <button
-                          type="button"
-                          onClick={() => handlePreviewFile('resume')}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-zinc-900 underline dark:text-zinc-100"
-                        >
-                          Preview <ExternalLink className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      {form.resume_s3_key
-                        ? 'Resume attached. Updating resume preserves verification.'
-                        : 'No resume uploaded yet.'}
-                    </p>
-                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
-                      <Upload className="h-3.5 w-3.5" />
-                      {uploading.resume ? 'Uploading...' : 'Upload Resume PDF'}
-                      <input
-                        type="file"
-                        accept="application/pdf"
-                        disabled={uploading.resume}
-                        onChange={(e) => handleFileUpload('resume', e.target.files?.[0])}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
+                    );
+                  })}
                 </div>
               </section>
 

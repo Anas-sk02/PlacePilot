@@ -11,7 +11,7 @@ vi.mock('../api/client', () => ({
   uploadPdfToPresignedUrl: vi.fn(),
 }));
 
-import { apiRequest } from '../api/client';
+import { apiRequest, uploadPdfToPresignedUrl } from '../api/client';
 
 describe('Phase 1 UI & No Fake Data Checks', () => {
   afterEach(() => {
@@ -167,6 +167,84 @@ describe('Phase 1 UI & No Fake Data Checks', () => {
             field_type: 'number',
             required: true,
           },
+        })
+      );
+    });
+  });
+
+  it('supports required marksheet/resume plus optional 10th and 12th marksheet PDF uploads', async () => {
+    const user = userEvent.setup();
+    uploadPdfToPresignedUrl.mockResolvedValue(undefined);
+
+    apiRequest.mockImplementation(async (path, opts) => {
+      if (path === '/me' && (!opts?.method || opts.method === 'GET')) {
+        return {
+          profile: {
+            student_id: 'stu-1',
+            email: 'stu@college.edu',
+            name: 'Aarav',
+            roll_no: '22CSE104',
+            branch: 'CSE',
+            passing_year: 2026,
+            cgpa: 8.2,
+            tenth_pct: 90,
+            twelfth_pct: 88,
+            active_backlogs: 0,
+            resume_s3_key: 'resumes/stu-1/r1.pdf',
+            marksheet_s3_key: 'marksheets/stu-1/m1.pdf',
+            tenth_marksheet_s3_key: null,
+            twelfth_marksheet_s3_key: null,
+            custom_attributes: {},
+            verification_status: 'PENDING',
+            placed_status: false,
+          },
+          custom_fields: [],
+        };
+      }
+      if (path === '/me/upload-url') {
+        return {
+          upload_url: `https://bucket.s3.ap-south-2.amazonaws.com/${opts.body.file_type}.pdf`,
+          s3_key:
+            opts.body.file_type === 'tenth_marksheet'
+              ? 'tenth-marksheets/stu-1/t10.pdf'
+              : 'twelfth-marksheets/stu-1/t12.pdf',
+          expires_in_seconds: 300,
+        };
+      }
+      if (path === '/me' && opts?.method === 'PUT') {
+        return { profile: { ...opts.body, email: 'stu@college.edu', roll_no: '22CSE104', verification_status: 'PENDING' }, verification_reset: false };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialUser={{ sub: 'stu-1', email: 'stu@college.edu', groups: ['Student'], idToken: 'tok' }}>
+          <StudentProfilePage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('College / Latest Marksheet PDF')).toBeInTheDocument();
+    expect(screen.getByText('Resume PDF')).toBeInTheDocument();
+    expect(screen.getByText('10th Marksheet PDF')).toBeInTheDocument();
+    expect(screen.getByText('12th Marksheet PDF')).toBeInTheDocument();
+
+    const pdf10 = new File(['%PDF-1.4 10th'], 'tenth.pdf', { type: 'application/pdf' });
+    await user.upload(screen.getByLabelText('Upload 10th Marksheet PDF'), pdf10);
+
+    expect(await screen.findByText(/New 10th Marksheet PDF uploaded/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+
+    await waitFor(() => {
+      expect(apiRequest).toHaveBeenCalledWith(
+        '/me',
+        expect.objectContaining({
+          method: 'PUT',
+          body: expect.objectContaining({
+            tenth_marksheet_s3_key: 'tenth-marksheets/stu-1/t10.pdf',
+            twelfth_marksheet_s3_key: null,
+          }),
         })
       );
     });

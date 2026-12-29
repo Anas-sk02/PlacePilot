@@ -10,6 +10,7 @@ from typing import Any
 
 import boto3
 from boto3.dynamodb.types import TypeSerializer
+from botocore.config import Config
 
 PRESIGNED_EXPIRY_SECONDS = 300
 MAX_PDF_BYTES = 5 * 1024 * 1024
@@ -37,7 +38,16 @@ def get_dynamodb_client():
 
 
 def get_s3_client():
-    return boto3.client("s3")
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    cfg = Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
+    if region:
+        return boto3.client(
+            "s3",
+            region_name=region,
+            endpoint_url=f"https://s3.{region}.amazonaws.com",
+            config=cfg,
+        )
+    return boto3.client("s3", config=cfg)
 
 
 def get_secret_param(env_name: str, ssm_suffix: str, decrypt: bool = True) -> str:

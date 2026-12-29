@@ -47,6 +47,8 @@ def lambda_handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
                 "active_backlogs": None,
                 "resume_s3_key": None,
                 "marksheet_s3_key": None,
+                "tenth_marksheet_s3_key": None,
+                "twelfth_marksheet_s3_key": None,
                 "custom_attributes": {},
                 "verification_status": "PENDING",
                 "verification_remarks": None,

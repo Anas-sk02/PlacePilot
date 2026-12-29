@@ -506,3 +506,76 @@ def test_custom_field_delete_and_audit_log_collision_safety(aws_env):
         KeyConditionExpression=Key("entity_id").eq("stu-rapid")
     )["Items"]
     assert len(logs) == 5
+
+
+def test_optional_10th_12th_marksheets_upload_preview_and_regional_presign(aws_env):
+    """Optional 10th/12th marksheets upload to S3 via regional virtual URL, preview for student/officer, and reset verification."""
+    _make_verified_student(aws_env, sub="stu-docs", roll_no="22CSE901")
+
+    for file_type, expected_prefix, key_field in [
+        ("tenth_marksheet", "tenth-marksheets/stu-docs/", "tenth_marksheet_s3_key"),
+        ("twelfth_marksheet", "twelfth-marksheets/stu-docs/", "twelfth_marksheet_s3_key"),
+    ]:
+        up = students_handler(
+            make_api_event(
+                "POST",
+                "/me/upload-url",
+                sub="stu-docs",
+                groups=["Student"],
+                body={"file_type": file_type, "content_type": "application/pdf", "file_size": 1024},
+            ),
+            None,
+        )
+        assert up["statusCode"] == 200
+        up_body = json.loads(up["body"])
+        assert up_body["s3_key"].startswith(expected_prefix)
+        assert ".s3.ap-south-1.amazonaws.com/" in up_body["upload_url"]
+
+        # Cross-student prefix blocked
+        bad_save = students_handler(
+            make_api_event(
+                "PUT",
+                "/me",
+                sub="stu-docs",
+                groups=["Student"],
+                body={key_field: f"{expected_prefix.replace('stu-docs', 'stu-other')}doc.pdf"},
+            ),
+            None,
+        )
+        assert bad_save["statusCode"] == 403
+
+        # Saving student's own 10th/12th marksheet succeeds and resets VERIFIED -> PENDING
+        save_ok = students_handler(
+            make_api_event(
+                "PUT",
+                "/me",
+                sub="stu-docs",
+                groups=["Student"],
+                body={key_field: up_body["s3_key"]},
+            ),
+            None,
+        )
+        assert save_ok["statusCode"] == 200
+        assert json.loads(save_ok["body"])["profile"][key_field] == up_body["s3_key"]
+
+        # Student & Officer preview endpoints work
+        stu_url = students_handler(
+            make_api_event("GET", "/me/file-url", sub="stu-docs", groups=["Student"], query={"type": file_type}),
+            None,
+        )
+        off_url = students_handler(
+            make_api_event(
+                "GET",
+                "/officer/students/stu-docs/file-url",
+                sub="off-1",
+                groups=["Officer"],
+                query={"type": file_type},
+                path_params={"student_id": "stu-docs"},
+            ),
+            None,
+        )
+        assert stu_url["statusCode"] == 200
+        assert off_url["statusCode"] == 200
+        assert ".s3.ap-south-1.amazonaws.com/" in json.loads(stu_url["body"])["download_url"]
+        assert ".s3.ap-south-1.amazonaws.com/" in json.loads(off_url["body"])["download_url"]
+
