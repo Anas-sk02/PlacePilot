@@ -138,4 +138,71 @@ describe('Phase 2 Student Portals', () => {
       );
     });
   });
+
+  it('shows View JD PDF only when pdf_s3_key exists and opens presigned URL on click', async () => {
+    const user = userEvent.setup();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    apiRequest.mockImplementation(async (path) => {
+      if (path === '/student/drives') {
+        return {
+          drives: [
+            {
+              drive_id: 'd-with-pdf',
+              company_name: 'PDF Corp',
+              role: 'SDE',
+              ctc_lpa: 12,
+              deadline: '2027-01-15T10:00:00Z',
+              pdf_s3_key: 'drive-pdfs/abc123.pdf',
+              rules: {},
+              eligibility: { status: 'ELIGIBLE', reasons: ['Meets all criteria'] },
+              already_applied: false,
+              is_deadline_passed: false,
+            },
+            {
+              drive_id: 'd-no-pdf',
+              company_name: 'Manual Corp',
+              role: 'QA',
+              ctc_lpa: 7,
+              deadline: '2027-01-15T10:00:00Z',
+              pdf_s3_key: null,
+              rules: {},
+              eligibility: { status: 'ELIGIBLE', reasons: ['Meets all criteria'] },
+              already_applied: false,
+              is_deadline_passed: false,
+            },
+          ],
+        };
+      }
+      if (path === '/student/drives/d-with-pdf/pdf-url') {
+        return {
+          download_url: 'https://s3.ap-south-2.amazonaws.com/jd.pdf',
+          expires_in_seconds: 300,
+        };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialUser={STUDENT_USER}>
+          <StudentDrivesPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const viewButtons = await screen.findAllByRole('button', { name: 'View JD PDF' });
+    expect(viewButtons).toHaveLength(1);
+
+    await user.click(viewButtons[0]);
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://s3.ap-south-2.amazonaws.com/jd.pdf',
+        '_blank',
+        'noopener,noreferrer'
+      );
+    });
+
+    openSpy.mockRestore();
+  });
 });

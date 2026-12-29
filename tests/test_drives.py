@@ -783,4 +783,148 @@ def test_drive_and_student_branch_aliases_and_all_normalization(aws_env):
     assert json.loads(fullform_drv["body"])["drive"]["rules"]["allowed_branches"] == ["CSE", "IT"]
 
 
+def test_drive_pdf_url_presigning_and_missing_pdf_behavior(aws_env):
+    """Officer & Student JD PDF presigning returns 404 PDF_NOT_ATTACHED when absent, hides DRAFT from students, and presigns PUBLISHED drives."""
+    seed_cognito_student(aws_env, sub="stu-pdf", email="pdf@college.edu", name="PDF Student")
+
+    # 1. Drive without any PDF attached -> 404 PDF_NOT_ATTACHED
+    no_pdf_drv = json.loads(
+        drives_handler(
+            make_api_event(
+                "POST",
+                "/officer/drives",
+                sub="off-1",
+                groups=["Officer"],
+                body=_drive_payload(company_name="Manual Corp", pdf_s3_key=None),
+            ),
+            None,
+        )["body"]
+    )["drive"]
+
+    off_missing = drives_handler(
+        make_api_event(
+            "GET",
+            f"/officer/drives/{no_pdf_drv['drive_id']}/pdf-url",
+            sub="off-1",
+            groups=["Officer"],
+            path_params={"drive_id": no_pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    assert off_missing["statusCode"] == 404
+    assert json.loads(off_missing["body"])["error"]["code"] == "PDF_NOT_ATTACHED"
+
+    # Publish manual drive without PDF -> student also receives 404 PDF_NOT_ATTACHED
+    drives_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{no_pdf_drv['drive_id']}/publish",
+            sub="off-1",
+            groups=["Officer"],
+            body={},
+            path_params={"drive_id": no_pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    stu_missing = drives_handler(
+        make_api_event(
+            "GET",
+            f"/student/drives/{no_pdf_drv['drive_id']}/pdf-url",
+            sub="stu-pdf",
+            groups=["Student"],
+            path_params={"drive_id": no_pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    assert stu_missing["statusCode"] == 404
+    assert json.loads(stu_missing["body"])["error"]["code"] == "PDF_NOT_ATTACHED"
+
+    # 2. DRAFT drive WITH PDF -> Officer can preview, Student blocked with 403 DRIVE_NOT_PUBLISHED
+    pdf_key = "drive-pdfs/samplejd123.pdf"
+    aws_env["s3"].put_object(
+        Bucket="test-documents-bucket",
+        Key=pdf_key,
+        Body=_build_text_pdf_bytes("Sample JD"),
+        ContentType="application/pdf",
+    )
+    pdf_drv = json.loads(
+        drives_handler(
+            make_api_event(
+                "POST",
+                "/officer/drives",
+                sub="off-1",
+                groups=["Officer"],
+                body=_drive_payload(company_name="PDF Corp", pdf_s3_key=pdf_key),
+            ),
+            None,
+        )["body"]
+    )["drive"]
+
+    stu_draft_blocked = drives_handler(
+        make_api_event(
+            "GET",
+            f"/student/drives/{pdf_drv['drive_id']}/pdf-url",
+            sub="stu-pdf",
+            groups=["Student"],
+            path_params={"drive_id": pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    assert stu_draft_blocked["statusCode"] == 403
+    assert json.loads(stu_draft_blocked["body"])["error"]["code"] == "DRIVE_NOT_PUBLISHED"
+
+    off_draft_ok = drives_handler(
+        make_api_event(
+            "GET",
+            f"/officer/drives/{pdf_drv['drive_id']}/pdf-url",
+            sub="off-1",
+            groups=["Officer"],
+            path_params={"drive_id": pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    assert off_draft_ok["statusCode"] == 200
+    assert pdf_key in json.loads(off_draft_ok["body"])["download_url"]
+    assert json.loads(off_draft_ok["body"])["expires_in_seconds"] == 300
+
+    # Cross-role RBAC: Student cannot hit Officer endpoint
+    stu_forbidden = drives_handler(
+        make_api_event(
+            "GET",
+            f"/officer/drives/{pdf_drv['drive_id']}/pdf-url",
+            sub="stu-pdf",
+            groups=["Student"],
+            path_params={"drive_id": pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    assert stu_forbidden["statusCode"] == 403
+
+    # 3. Publish drive -> Student can open presigned JD PDF
+    drives_handler(
+        make_api_event(
+            "POST",
+            f"/officer/drives/{pdf_drv['drive_id']}/publish",
+            sub="off-1",
+            groups=["Officer"],
+            body={},
+            path_params={"drive_id": pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    stu_pub_ok = drives_handler(
+        make_api_event(
+            "GET",
+            f"/student/drives/{pdf_drv['drive_id']}/pdf-url",
+            sub="stu-pdf",
+            groups=["Student"],
+            path_params={"drive_id": pdf_drv["drive_id"]},
+        ),
+        None,
+    )
+    assert stu_pub_ok["statusCode"] == 200
+    assert pdf_key in json.loads(stu_pub_ok["body"])["download_url"]
+
+
+
 

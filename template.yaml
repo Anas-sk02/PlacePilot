@@ -494,11 +494,23 @@ Resources:
             ApiId: !Ref PlacementHttpApi
             Path: /officer/drives/{drive_id}/close
             Method: POST
+        GetOfficerDrivePdfUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /officer/drives/{drive_id}/pdf-url
+            Method: GET
         GetStudentDrives:
           Type: HttpApi
           Properties:
             ApiId: !Ref PlacementHttpApi
             Path: /student/drives
+            Method: GET
+        GetStudentDrivePdfUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlacementHttpApi
+            Path: /student/drives/{drive_id}/pdf-url
             Method: GET
 
   DrivesLogGroup:

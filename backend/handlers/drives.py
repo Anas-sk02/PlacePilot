@@ -24,6 +24,7 @@ from common.auth import (
 from common.db import (
     MAX_PDF_BYTES,
     PRESIGNED_EXPIRY_SECONDS,
+    create_presigned_get_url,
     create_presigned_put_url,
     get_s3_client,
     get_table,
@@ -471,6 +472,48 @@ def handle_upload_pdf_url(event: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _presign_drive_pdf(drive_id: str, require_visible_to_student: bool) -> dict[str, Any]:
+    if not drive_id.strip():
+        raise AuthError(400, "VALIDATION_ERROR", "drive_id is required.")
+
+    drive = get_table("DRIVES_TABLE").get_item(Key={"drive_id": drive_id}).get("Item")
+    if not drive:
+        return error_response(404, "DRIVE_NOT_FOUND", "Drive not found.")
+
+    if require_visible_to_student and drive.get("status") not in {"PUBLISHED", "CLOSED"}:
+        return error_response(403, "DRIVE_NOT_PUBLISHED", "This drive is not published yet.")
+
+    pdf_s3_key = drive.get("pdf_s3_key")
+    if not isinstance(pdf_s3_key, str) or not DRIVE_PDF_KEY_RE.match(pdf_s3_key.strip()):
+        return error_response(
+            404,
+            "PDF_NOT_ATTACHED",
+            "No company JD PDF has been uploaded for this drive.",
+        )
+
+    download_url = create_presigned_get_url(
+        pdf_s3_key.strip(),
+        expires_in=PRESIGNED_EXPIRY_SECONDS,
+    )
+    return json_response(
+        200,
+        {
+            "download_url": download_url,
+            "expires_in_seconds": PRESIGNED_EXPIRY_SECONDS,
+        },
+    )
+
+
+def handle_get_officer_drive_pdf_url(event: dict[str, Any], drive_id: str) -> dict[str, Any]:
+    require_officer(event)
+    return _presign_drive_pdf(drive_id, require_visible_to_student=False)
+
+
+def handle_get_student_drive_pdf_url(event: dict[str, Any], drive_id: str) -> dict[str, Any]:
+    require_student(event)
+    return _presign_drive_pdf(drive_id, require_visible_to_student=True)
+
+
 def _coerce_custom_rule_value(
     raw_val: Any,
     op: str,
@@ -740,6 +783,11 @@ def lambda_handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
     try:
         if method == "GET" and path == "/student/drives":
             return handle_get_student_drives(event)
+        if path.startswith("/student/drives/"):
+            parts = [p for p in path.split("/") if p]
+            if method == "GET" and len(parts) == 4 and parts[3] == "pdf-url":
+                drive_id = path_params.get("drive_id") or parts[2]
+                return handle_get_student_drive_pdf_url(event, drive_id)
 
         if method == "GET" and path == "/officer/drives":
             return handle_get_officer_drives(event)
@@ -748,6 +796,9 @@ def lambda_handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
 
         if path.startswith("/officer/drives/"):
             parts = [p for p in path.split("/") if p]
+            if method == "GET" and len(parts) == 4 and parts[3] == "pdf-url":
+                drive_id = path_params.get("drive_id") or parts[2]
+                return handle_get_officer_drive_pdf_url(event, drive_id)
             if method == "POST" and len(parts) == 3:
                 if parts[2] == "upload-pdf-url":
                     return handle_upload_pdf_url(event)

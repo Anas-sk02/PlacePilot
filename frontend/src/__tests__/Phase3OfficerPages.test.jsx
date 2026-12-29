@@ -228,4 +228,68 @@ describe('Phase 3 Officer PDF Auto-Fill & What-If Simulator', () => {
     expect(screen.getByText('CSE: 6')).toBeInTheDocument();
     expect(screen.getByText('IT: 3')).toBeInTheDocument();
   });
+
+  it('shows View JD PDF on OfficerDrivesPage only for drives with an attached PDF and opens presigned URL', async () => {
+    const user = userEvent.setup();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    apiRequest.mockImplementation(async (path) => {
+      if (path === '/officer/drives') {
+        return {
+          drives: [
+            {
+              drive_id: 'drv-pdf',
+              company_name: 'PDF Co',
+              role: 'Backend',
+              ctc_lpa: 14,
+              status: 'PUBLISHED',
+              deadline: '2027-02-01T10:00:00Z',
+              pdf_s3_key: 'drive-pdfs/backendjd.pdf',
+              rules: {},
+            },
+            {
+              drive_id: 'drv-nopdf',
+              company_name: 'NoPDF Co',
+              role: 'Support',
+              ctc_lpa: 6,
+              status: 'DRAFT',
+              deadline: '2027-02-01T10:00:00Z',
+              pdf_s3_key: null,
+              rules: {},
+            },
+          ],
+        };
+      }
+      if (path === '/officer/custom-fields') return { custom_fields: [] };
+      if (path === '/officer/drives/drv-pdf/pdf-url') {
+        return {
+          download_url: 'https://s3.ap-south-2.amazonaws.com/backendjd.pdf',
+          expires_in_seconds: 300,
+        };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialUser={OFFICER_USER}>
+          <OfficerDrivesPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const viewButtons = await screen.findAllByRole('button', { name: 'View JD PDF' });
+    expect(viewButtons).toHaveLength(1);
+
+    await user.click(viewButtons[0]);
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://s3.ap-south-2.amazonaws.com/backendjd.pdf',
+        '_blank',
+        'noopener,noreferrer'
+      );
+    });
+
+    openSpy.mockRestore();
+  });
 });

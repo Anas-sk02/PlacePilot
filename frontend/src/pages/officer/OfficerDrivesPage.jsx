@@ -2,6 +2,8 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  ExternalLink,
+  FileText,
   FileUp,
   Lock,
   Plus,
@@ -73,6 +75,7 @@ export default function OfficerDrivesPage() {
   const [saving, setSaving] = useState(false);
   const [baselineRules, setBaselineRules] = useState(null);
   const [extracting, setExtracting] = useState(false);
+  const [openingPdfId, setOpeningPdfId] = useState(null);
   const [extractError, setExtractError] = useState('');
   const [extractWarnings, setExtractWarnings] = useState([]);
   const [extractNotice, setExtractNotice] = useState('');
@@ -156,6 +159,22 @@ export default function OfficerDrivesPage() {
     setExtractNotice('');
     setSimResult(null);
     setSimError('');
+  };
+
+  const handleViewJdPdf = async (driveId) => {
+    if (!driveId) return;
+    setError('');
+    setOpeningPdfId(driveId);
+    try {
+      const { download_url } = await apiRequest(`/officer/drives/${driveId}/pdf-url`, {
+        token: user.idToken,
+      });
+      window.open(download_url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setError(err?.message || 'Unable to open company JD PDF.');
+    } finally {
+      setOpeningPdfId(null);
+    }
   };
 
   const buildRulesPayload = () => {
@@ -511,6 +530,17 @@ export default function OfficerDrivesPage() {
                       Edit
                     </button>
                   )}
+                  {d.pdf_s3_key && (
+                    <button
+                      type="button"
+                      disabled={openingPdfId === d.drive_id}
+                      onClick={() => handleViewJdPdf(d.drive_id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <FileText className="h-3 w-3" />
+                      {openingPdfId === d.drive_id ? 'Opening...' : 'View JD PDF'}
+                    </button>
+                  )}
                   {d.status === 'DRAFT' && (
                     <button
                       type="button"
@@ -540,9 +570,26 @@ export default function OfficerDrivesPage() {
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
               {form.drive_id ? 'Edit Drive' : 'Create Draft Drive'}
             </h2>
-            {form.pdf_s3_key && (
-              <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                PDF attached
+            {form.pdf_s3_key ? (
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  PDF attached
+                </span>
+                {form.drive_id && (
+                  <button
+                    type="button"
+                    disabled={openingPdfId === form.drive_id}
+                    onClick={() => handleViewJdPdf(form.drive_id)}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    {openingPdfId === form.drive_id ? 'Opening...' : 'Preview Saved JD PDF'}
+                    <ExternalLink className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                No PDF attached (optional)
               </span>
             )}
           </div>

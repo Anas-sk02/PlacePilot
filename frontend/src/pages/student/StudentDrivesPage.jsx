@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  FileText,
   MapPin,
   Search,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ export default function StudentDrivesPage() {
   const [expandedId, setExpandedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [applyingId, setApplyingId] = useState(null);
+  const [openingPdfId, setOpeningPdfId] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -96,6 +98,21 @@ export default function StudentDrivesPage() {
       setError(err?.message || 'Unable to submit application.');
     } finally {
       setApplyingId(null);
+    }
+  };
+
+  const handleViewJdPdf = async (drive) => {
+    setError('');
+    setOpeningPdfId(drive.drive_id);
+    try {
+      const { download_url } = await apiRequest(`/student/drives/${drive.drive_id}/pdf-url`, {
+        token: user.idToken,
+      });
+      window.open(download_url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setError(err?.message || 'Unable to open company JD PDF.');
+    } finally {
+      setOpeningPdfId(null);
     }
   };
 
@@ -261,7 +278,18 @@ export default function StudentDrivesPage() {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {drive.pdf_s3_key && (
+                      <button
+                        type="button"
+                        disabled={openingPdfId === drive.drive_id}
+                        onClick={() => handleViewJdPdf(drive)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        {openingPdfId === drive.drive_id ? 'Opening...' : 'View JD PDF'}
+                      </button>
+                    )}
                     {drive.already_applied ? (
                       <span className="rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                         Applied
