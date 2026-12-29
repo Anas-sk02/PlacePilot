@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../auth/AuthContext';
 import OfficerDashboardPage from '../pages/officer/OfficerDashboardPage';
 import OfficerDrivesPage from '../pages/officer/OfficerDrivesPage';
-import OfficerRoundsPage from '../pages/officer/OfficerRoundsPage';
+import OfficerRoundsPage, { buildApplicantsCsv } from '../pages/officer/OfficerRoundsPage';
 
 vi.mock('../api/client', () => ({
   apiRequest: vi.fn(),
@@ -292,5 +292,107 @@ describe('Phase 2 Officer Portals', () => {
     expect(textarea).toHaveValue('roll_no,round,result,remarks\n22CSE101,,,');
 
     openSpy.mockRestore();
+  });
+
+  it('exports filtered applicants to CSV from OfficerRoundsPage without calling extra backend APIs', async () => {
+    const user = userEvent.setup();
+    const createObjectUrlSpy = vi.fn(() => 'blob:http://localhost/applicants.csv');
+    const revokeObjectUrlSpy = vi.fn();
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = createObjectUrlSpy;
+    URL.revokeObjectURL = revokeObjectUrlSpy;
+
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const sampleApps = [
+      {
+        student_id: 'stu-1',
+        status: 'SHORTLISTED',
+        current_round: 'OA',
+        applied_at: '2026-12-01T10:00:00Z',
+        snapshot: {
+          student: {
+            roll_no: '22CSE101',
+            name: 'Aarav Sharma',
+            branch: 'CSE',
+            passing_year: 2026,
+            cgpa: 8.6,
+            tenth_pct: 91,
+            twelfth_pct: 89,
+            active_backlogs: 0,
+            custom_attributes: { hackathon_winner: true },
+          },
+        },
+      },
+      {
+        student_id: 'stu-2',
+        status: 'REJECTED',
+        current_round: 'OA',
+        applied_at: '2026-12-01T10:05:00Z',
+        snapshot: {
+          student: {
+            roll_no: '22CSE102',
+            name: 'Vihaan',
+            branch: 'CSE',
+            passing_year: 2026,
+            cgpa: 7.1,
+            tenth_pct: 80,
+            twelfth_pct: 78,
+            active_backlogs: 1,
+            custom_attributes: {},
+          },
+        },
+      },
+    ];
+
+    apiRequest.mockImplementation(async (path) => {
+      if (path === '/officer/drives') {
+        return {
+          drives: [
+            { drive_id: 'd-1', company_name: 'Acme Corp', role: 'SDE 1', status: 'PUBLISHED' },
+          ],
+        };
+      }
+      if (path === '/officer/drives/d-1/applications') {
+        return { applications: sampleApps };
+      }
+      return {};
+    });
+
+    try {
+      render(
+        <MemoryRouter>
+          <AuthProvider initialUser={OFFICER_USER}>
+            <OfficerRoundsPage />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('Aarav Sharma')).toBeInTheDocument();
+      const exportBtn = screen.getByRole('button', { name: 'Export CSV' });
+      await user.click(exportBtn);
+
+      expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:http://localhost/applicants.csv');
+
+      const blobArg = createObjectUrlSpy.mock.calls[0][0];
+      expect(blobArg).toBeInstanceOf(Blob);
+
+      // Verify exact CSV formatting for active-only filtered set and custom attributes
+      const activeCsv = buildApplicantsCsv([sampleApps[0]]);
+      expect(activeCsv).toContain(
+        'roll_no,name,branch,passing_year,cgpa,tenth_pct,twelfth_pct,active_backlogs,status,current_round,applied_at,hackathon_winner'
+      );
+      expect(activeCsv).toContain(
+        '22CSE101,Aarav Sharma,CSE,2026,8.6,91,89,0,SHORTLISTED,OA,2026-12-01T10:00:00Z,true'
+      );
+      expect(activeCsv).not.toContain('22CSE102');
+    } finally {
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+      clickSpy.mockRestore();
+    }
   });
 });

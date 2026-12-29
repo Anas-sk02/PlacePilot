@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
   ExternalLink,
   FileSpreadsheet,
   FileText,
@@ -23,6 +24,66 @@ const APPLICANT_TABS = [
   { id: 'ALL', label: 'ALL' },
 ];
 const INACTIVE_ROUND_STATUSES = new Set(['REJECTED', 'DECLINED', 'SUPERSEDED']);
+
+function escapeCsvCell(value) {
+  let str = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(str) && !/^-\d+(\.\d+)?$/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function buildApplicantsCsv(apps) {
+  const customKeysSet = new Set();
+  for (const app of apps) {
+    const attrs = app.snapshot?.student?.custom_attributes || {};
+    for (const key of Object.keys(attrs)) {
+      customKeysSet.add(key);
+    }
+  }
+  const customKeys = Array.from(customKeysSet).sort();
+
+  const headers = [
+    'roll_no',
+    'name',
+    'branch',
+    'passing_year',
+    'cgpa',
+    'tenth_pct',
+    'twelfth_pct',
+    'active_backlogs',
+    'status',
+    'current_round',
+    'applied_at',
+    ...customKeys,
+  ];
+
+  const rows = apps.map((app) => {
+    const stu = app.snapshot?.student || {};
+    const attrs = stu.custom_attributes || {};
+    return [
+      stu.roll_no ?? '',
+      stu.name ?? '',
+      stu.branch ?? '',
+      stu.passing_year ?? '',
+      stu.cgpa ?? '',
+      stu.tenth_pct ?? '',
+      stu.twelfth_pct ?? '',
+      stu.active_backlogs ?? '',
+      app.status ?? '',
+      app.current_round ?? '',
+      app.applied_at ?? '',
+      ...customKeys.map((k) => attrs[k] ?? ''),
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+
+  return [headers.join(','), ...rows].join('\n');
+}
 
 export default function OfficerRoundsPage() {
   const { user } = useAuth();
@@ -90,6 +151,11 @@ export default function OfficerRoundsPage() {
     }
   }, [selectedDriveId, loadApplications]);
 
+  const selectedDrive = useMemo(
+    () => drives.find((d) => d.drive_id === selectedDriveId) || null,
+    [drives, selectedDriveId]
+  );
+
   const driveOptions = useMemo(
     () =>
       drives.map((d) => ({
@@ -134,6 +200,31 @@ export default function OfficerRoundsPage() {
       .filter(Boolean)
       .map((roll) => `${roll},,,`);
     setCsvContent(['roll_no,round,result,remarks', ...rows].join('\n'));
+  };
+
+  const handleExportCsv = () => {
+    if (filteredApplications.length === 0) return;
+    const csv = buildApplicantsCsv(filteredApplications);
+    const slug = [
+      selectedDrive?.company_name || 'drive',
+      selectedDrive?.role || '',
+      statusFilter.toLowerCase(),
+    ]
+      .join('-')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const filename = `${slug || 'applicants'}-applicants.csv`;
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleOpenApplicantFile = async (studentId, fileType, fromModal = false) => {
@@ -370,6 +461,16 @@ export default function OfficerRoundsPage() {
                     </button>
                   ))}
                 </div>
+
+                <button
+                  type="button"
+                  disabled={filteredApplications.length === 0}
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </button>
               </div>
             </div>
 
