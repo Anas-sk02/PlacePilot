@@ -12,6 +12,11 @@ Parameters:
     Default: /placement-tracker
     Description: AWS SSM Parameter Store prefix for GEMINI_API_KEY and SMTP credentials
 
+Conditions:
+  HasCustomFrontendOrigin: !And
+    - !Not [!Equals [!Ref FrontendOrigin, ""]]
+    - !Not [!Equals [!Ref FrontendOrigin, "http://localhost:5173"]]
+
 Globals:
   Function:
     Runtime: python3.12
@@ -114,7 +119,7 @@ Resources:
         CorsRules:
           - AllowedOrigins:
               - http://localhost:5173
-              - !Ref FrontendOrigin
+              - !If [HasCustomFrontendOrigin, !Ref FrontendOrigin, !Ref "AWS::NoValue"]
             AllowedMethods:
               - GET
               - PUT
@@ -286,7 +291,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins:
           - http://localhost:5173
-          - !Ref FrontendOrigin
+          - !If [HasCustomFrontendOrigin, !Ref FrontendOrigin, !Ref "AWS::NoValue"]
         AllowHeaders:
           - Authorization
           - Content-Type
