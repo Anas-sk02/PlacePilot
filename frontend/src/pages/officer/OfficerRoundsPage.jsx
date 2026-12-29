@@ -1,4 +1,13 @@
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  Search,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -21,11 +30,15 @@ export default function OfficerRoundsPage() {
   const [selectedDriveId, setSelectedDriveId] = useState('');
   const [applications, setApplications] = useState([]);
   const [statusFilter, setStatusFilter] = useState('ACTIVE');
+  const [search, setSearch] = useState('');
   const [csvContent, setCsvContent] = useState('');
   const [csvReport, setCsvReport] = useState(null);
   const [loadingDrives, setLoadingDrives] = useState(true);
   const [loadingApps, setLoadingApps] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [selectedApp, setSelectedApp] = useState(null);
+  const [modalError, setModalError] = useState('');
+  const [openingFile, setOpeningFile] = useState('');
   const [error, setError] = useState('');
 
   const loadDrives = useCallback(async () => {
@@ -86,18 +99,66 @@ export default function OfficerRoundsPage() {
     [drives]
   );
 
+  const activeApplications = useMemo(
+    () => applications.filter((a) => !INACTIVE_ROUND_STATUSES.has(a.status)),
+    [applications]
+  );
+
   const filteredApplications = useMemo(() => {
-    if (statusFilter === 'ALL') return applications;
-    if (statusFilter === 'ACTIVE') {
-      return applications.filter((a) => !INACTIVE_ROUND_STATUSES.has(a.status));
-    }
-    return applications.filter((a) => a.status === statusFilter);
-  }, [applications, statusFilter]);
+    const q = search.trim().toLowerCase();
+    return applications.filter((app) => {
+      if (statusFilter === 'ACTIVE' && INACTIVE_ROUND_STATUSES.has(app.status)) {
+        return false;
+      }
+      if (statusFilter !== 'ALL' && statusFilter !== 'ACTIVE' && app.status !== statusFilter) {
+        return false;
+      }
+      if (q) {
+        const stu = app.snapshot?.student || {};
+        const hay = `${stu.roll_no || ''} ${stu.name || ''} ${stu.branch || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [applications, statusFilter, search]);
 
   const handleCsvFileSelect = async (file) => {
     if (!file) return;
     const text = await file.text();
     setCsvContent(text);
+  };
+
+  const handlePrefillActiveCsv = () => {
+    const rows = activeApplications
+      .map((a) => (a.snapshot?.student?.roll_no || '').trim())
+      .filter(Boolean)
+      .map((roll) => `${roll},,,`);
+    setCsvContent(['roll_no,round,result,remarks', ...rows].join('\n'));
+  };
+
+  const handleOpenApplicantFile = async (studentId, fileType, fromModal = false) => {
+    if (fromModal) {
+      setModalError('');
+    } else {
+      setError('');
+    }
+    setOpeningFile(`${studentId}:${fileType}`);
+    try {
+      const { download_url } = await apiRequest(
+        `/officer/students/${studentId}/file-url?type=${fileType}`,
+        { token: user.idToken }
+      );
+      window.open(download_url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      const msg = err?.message || `Unable to open ${fileType}.`;
+      if (fromModal) {
+        setModalError(msg);
+      } else {
+        setError(msg);
+      }
+    } finally {
+      setOpeningFile('');
+    }
   };
 
   const handleCsvSubmit = async (e) => {
@@ -129,7 +190,8 @@ export default function OfficerRoundsPage() {
             Manage Rounds &amp; Bulk CSV Upload
           </h1>
           <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-            Upload round results matched by student roll number for published or closed drives.
+            Review applicant resumes &amp; snapshots, then upload round results by student roll
+            number.
           </p>
         </div>
 
@@ -142,6 +204,7 @@ export default function OfficerRoundsPage() {
           onChange={(val) => {
             setSelectedDriveId(val);
             setCsvReport(null);
+            setSelectedApp(null);
           }}
           className="w-full sm:w-80"
         />
@@ -181,6 +244,15 @@ export default function OfficerRoundsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {activeApplications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handlePrefillActiveCsv}
+                    className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  >
+                    Pre-fill Active Roll Nos ({activeApplications.length})
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setCsvContent('roll_no,round,result,remarks\n')}
@@ -264,27 +336,40 @@ export default function OfficerRoundsPage() {
           </section>
 
           <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex flex-col gap-3 border-b border-zinc-200 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
+            <div className="flex flex-col gap-3 border-b border-zinc-200 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-zinc-800">
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
                 Applicants ({filteredApplications.length}
                 {statusFilter !== 'ALL' ? ` of ${applications.length}` : ''})
               </h2>
 
-              <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
-                {APPLICANT_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setStatusFilter(tab.id)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                      statusFilter === tab.id
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                        : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter by roll no or name..."
+                    className="rounded-lg border border-zinc-200 bg-white py-1 pr-3 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+                  {APPLICANT_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        statusFilter === tab.id
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -310,11 +395,13 @@ export default function OfficerRoundsPage() {
                       <th className="px-4 py-2.5">CGPA</th>
                       <th className="px-4 py-2.5">Current Round</th>
                       <th className="px-4 py-2.5">Status</th>
+                      <th className="px-4 py-2.5 text-right">Resume &amp; Info</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                     {filteredApplications.map((app) => {
                       const stu = app.snapshot?.student || {};
+                      const isOpeningResume = openingFile === `${app.student_id}:resume`;
                       return (
                         <tr
                           key={app.student_id}
@@ -338,6 +425,31 @@ export default function OfficerRoundsPage() {
                           <td className="px-4 py-2.5">
                             <StatusBadge status={app.status} />
                           </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isOpeningResume}
+                                onClick={() =>
+                                  handleOpenApplicantFile(app.student_id, 'resume', false)
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                              >
+                                <FileText className="h-3 w-3" />
+                                {isOpeningResume ? 'Opening...' : 'Resume'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setModalError('');
+                                  setSelectedApp(app);
+                                }}
+                                className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                              >
+                                Details
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
@@ -346,6 +458,141 @@ export default function OfficerRoundsPage() {
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {selectedApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex items-start justify-between border-b border-zinc-200 pb-4 dark:border-zinc-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+                    {selectedApp.snapshot?.student?.name || selectedApp.student_id}
+                  </h2>
+                  <StatusBadge status={selectedApp.status} />
+                </div>
+                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  Roll No:{' '}
+                  <span className="font-mono">
+                    {selectedApp.snapshot?.student?.roll_no || '—'}
+                  </span>{' '}
+                  · Stage: {selectedApp.current_round}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close applicant details"
+                onClick={() => setSelectedApp(null)}
+                className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
+            <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div>
+                <span className="text-zinc-500 dark:text-zinc-400">Branch:</span>{' '}
+                <strong className="text-zinc-900 dark:text-white">
+                  {selectedApp.snapshot?.student?.branch || '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-zinc-500 dark:text-zinc-400">Passing Year:</span>{' '}
+                <strong className="tabular-nums text-zinc-900 dark:text-white">
+                  {selectedApp.snapshot?.student?.passing_year ?? '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-zinc-500 dark:text-zinc-400">CGPA (at apply):</span>{' '}
+                <strong className="tabular-nums text-zinc-900 dark:text-white">
+                  {selectedApp.snapshot?.student?.cgpa ?? '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-zinc-500 dark:text-zinc-400">Active Backlogs:</span>{' '}
+                <strong className="tabular-nums text-zinc-900 dark:text-white">
+                  {selectedApp.snapshot?.student?.active_backlogs ?? '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-zinc-500 dark:text-zinc-400">10th %:</span>{' '}
+                <strong className="tabular-nums text-zinc-900 dark:text-white">
+                  {selectedApp.snapshot?.student?.tenth_pct ?? '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-zinc-500 dark:text-zinc-400">12th %:</span>{' '}
+                <strong className="tabular-nums text-zinc-900 dark:text-white">
+                  {selectedApp.snapshot?.student?.twelfth_pct ?? '—'}
+                </strong>
+              </div>
+            </div>
+
+            {Object.keys(selectedApp.snapshot?.student?.custom_attributes || {}).length > 0 && (
+              <div className="mt-4 rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-800">
+                <p className="font-medium text-zinc-700 dark:text-zinc-200">Custom Attributes</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {Object.entries(selectedApp.snapshot.student.custom_attributes).map(([k, v]) => (
+                    <div key={k}>
+                      <span className="font-mono text-zinc-500 dark:text-zinc-400">{k}:</span>{' '}
+                      <strong className="text-zinc-900 dark:text-white">{String(v)}</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4">
+              <p className="text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                Student Documents (5-min S3 links)
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[
+                  { type: 'resume', label: 'Preview Resume' },
+                  { type: 'marksheet', label: 'Preview Marksheet' },
+                  { type: 'tenth_marksheet', label: 'Preview 10th Marksheet' },
+                  { type: 'twelfth_marksheet', label: 'Preview 12th Marksheet' },
+                ].map((doc) => (
+                  <button
+                    key={doc.type}
+                    type="button"
+                    disabled={openingFile === `${selectedApp.student_id}:${doc.type}`}
+                    onClick={() =>
+                      handleOpenApplicantFile(selectedApp.student_id, doc.type, true)
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    {doc.label} <ExternalLink className="h-3.5 w-3.5" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {selectedApp.round_history?.length > 0 && (
+              <div className="mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                  Round History
+                </p>
+                <ol className="mt-2 space-y-1.5 border-l border-zinc-200 pl-3 text-xs dark:border-zinc-700">
+                  {selectedApp.round_history.map((h, idx) => (
+                    <li key={idx}>
+                      <span className="font-medium text-zinc-900 dark:text-white">{h.round}</span>:{' '}
+                      <span className="text-zinc-600 dark:text-zinc-300">{h.status_after}</span>
+                      {h.remarks ? ` — ${h.remarks}` : ''}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </AppShell>

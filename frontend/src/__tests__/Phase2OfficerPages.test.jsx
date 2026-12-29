@@ -221,4 +221,76 @@ describe('Phase 2 Officer Portals', () => {
     expect(screen.getByText('Vihaan')).toBeInTheDocument();
     expect(screen.queryByText('Aarav')).not.toBeInTheDocument();
   });
+
+  it('opens applicant Resume, Snapshot Details modal, and pre-fills active roll numbers on OfficerRoundsPage', async () => {
+    const user = userEvent.setup();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    apiRequest.mockImplementation(async (path) => {
+      if (path === '/officer/drives') {
+        return {
+          drives: [
+            { drive_id: 'd-1', company_name: 'Acme Corp', role: 'SDE', status: 'PUBLISHED' },
+          ],
+        };
+      }
+      if (path === '/officer/drives/d-1/applications') {
+        return {
+          applications: [
+            {
+              student_id: 'stu-1',
+              status: 'APPLIED',
+              current_round: 'Applied',
+              round_history: [],
+              snapshot: {
+                student: {
+                  roll_no: '22CSE101',
+                  name: 'Aarav',
+                  branch: 'CSE',
+                  passing_year: 2026,
+                  cgpa: 8.5,
+                  tenth_pct: 90,
+                  twelfth_pct: 88,
+                  active_backlogs: 0,
+                  custom_attributes: {},
+                },
+              },
+            },
+          ],
+        };
+      }
+      if (path === '/officer/students/stu-1/file-url?type=resume') {
+        return { download_url: 'https://s3.ap-south-2.amazonaws.com/resume.pdf', expires_in_seconds: 300 };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialUser={OFFICER_USER}>
+          <OfficerRoundsPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Resume' }));
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://s3.ap-south-2.amazonaws.com/resume.pdf',
+        '_blank',
+        'noopener,noreferrer'
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    expect(await screen.findByText('Student Documents (5-min S3 links)')).toBeInTheDocument();
+    expect(screen.getByText('Preview 10th Marksheet')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close applicant details' }));
+
+    await user.click(screen.getByRole('button', { name: /Pre-fill Active Roll Nos/i }));
+    const textarea = screen.getByPlaceholderText('roll_no,round,result,remarks');
+    expect(textarea).toHaveValue('roll_no,round,result,remarks\n22CSE101,,,');
+
+    openSpy.mockRestore();
+  });
 });
