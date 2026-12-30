@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import heroIllustration from '../assets/student-campus-hero.jpg';
-import AmbientBackdrop from '../components/AmbientBackdrop';
 import { useTheme } from '../theme/ThemeContext';
 
 const WORKFLOW_STEPS = [
@@ -38,9 +37,8 @@ export default function LandingPage() {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="relative min-h-screen bg-[#f5efe6] text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
-      <AmbientBackdrop />
-      <header className="sticky top-0 z-40 border-b border-stone-200/90 bg-[#fcf9f3]/80 backdrop-blur-md dark:border-zinc-800 dark:bg-[#16161a]/90">
+    <div className="min-h-screen bg-zinc-100 text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
+      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur-xs dark:border-zinc-800 dark:bg-[#16161a]/95">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
@@ -101,7 +99,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <section className="relative z-10 border-b border-stone-200/90 bg-[#fcf9f3]/55 backdrop-blur-sm dark:border-zinc-800 dark:bg-[#16161a]">
+      <section className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#16161a]">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-12 lg:px-8">
           <div className="lg:col-span-6">
             <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
@@ -161,7 +159,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="workflow" className="relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <section id="workflow" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             How placement operations work
@@ -194,10 +192,10 @@ export default function LandingPage() {
 
       <section
         id="portals"
-        className="relative z-10 border-y border-stone-200/90 bg-[#fcf9f3]/55 py-14 backdrop-blur-sm dark:border-zinc-800 dark:bg-[#16161a]"
+        className="border-y border-zinc-200 bg-white py-14 dark:border-zinc-800 dark:bg-[#16161a]"
       >
         <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div className="rounded-xl border border-stone-200/90 bg-white/95 p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Student Portal</p>
             <h3 className="mt-1.5 text-base font-semibold text-zinc-900 dark:text-white">
               Clear eligibility reasons for every company
@@ -222,7 +220,7 @@ export default function LandingPage() {
             </ul>
           </div>
 
-          <div className="rounded-xl border border-stone-200/90 bg-white/95 p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Officer Portal</p>
             <h3 className="mt-1.5 text-base font-semibold text-zinc-900 dark:text-white">
               Verify profiles, simulate rules, and publish drives
@@ -251,7 +249,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer id="security" className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <footer id="security" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <Lock className="h-3.5 w-3.5" />

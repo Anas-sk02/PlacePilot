@@ -63,7 +63,7 @@ export default function OfficerDashboardPage() {
             type="button"
             onClick={loadDashboard}
             disabled={loading}
-            className="inline-flex w-fit items-center gap-2 rounded-lg border border-stone-200 bg-white/95 px-4 py-2 text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-stone-50 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="inline-flex w-fit items-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -91,7 +91,7 @@ export default function OfficerDashboardPage() {
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="h-32 animate-pulse rounded-xl border border-stone-200 bg-white/90 dark:border-zinc-800 dark:bg-zinc-900"
+                className="h-32 animate-pulse rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
               />
             ))}
           </div>
@@ -100,12 +100,12 @@ export default function OfficerDashboardPage() {
             <div className="flex flex-1 flex-col gap-6">
               {/* Top KPI Row */}
               <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="flex flex-col justify-between rounded-xl border border-stone-200/90 bg-white/95 p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                       Total Students
                     </span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                       <Users className="h-4 w-4" />
                     </span>
                   </div>
@@ -122,7 +122,7 @@ export default function OfficerDashboardPage() {
 
                 <Link
                   to="/officer/students"
-                  className="group flex flex-col justify-between rounded-xl border border-stone-200/90 bg-white/95 p-5 shadow-xs transition-colors hover:border-stone-400 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600"
+                  className="group flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:border-zinc-300 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
@@ -145,12 +145,12 @@ export default function OfficerDashboardPage() {
                   </p>
                 </Link>
 
-                <div className="flex flex-col justify-between rounded-xl border border-stone-200/90 bg-white/95 p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                       Published Drives
                     </span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                       <Briefcase className="h-4 w-4" />
                     </span>
                   </div>
@@ -165,7 +165,7 @@ export default function OfficerDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-xl border border-stone-200/90 bg-white/95 p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                       Placed Students
@@ -185,12 +185,12 @@ export default function OfficerDashboardPage() {
 
               {/* Middle Funnel Summary + Conversion Rates Row */}
               <section className="grid gap-5 lg:grid-cols-12">
-                <div className="flex flex-col justify-between rounded-xl border border-stone-200/90 bg-white/95 p-5 shadow-xs sm:p-6 lg:col-span-4 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 lg:col-span-4 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                       Total Applications
                     </span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                       <ClipboardList className="h-4 w-4" />
                     </span>
                   </div>
@@ -202,12 +202,12 @@ export default function OfficerDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-xl border border-stone-200/90 bg-white/95 p-5 shadow-xs sm:p-6 lg:col-span-8 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 lg:col-span-8 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                       Conversion Rates
                     </span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                       <CheckCircle2 className="h-4 w-4" />
                     </span>
                   </div>
@@ -221,7 +221,7 @@ export default function OfficerDashboardPage() {
                           Applied to Selected
                         </span>
                       </div>
-                      <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-zinc-800">
+                      <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                         <div
                           className="h-full rounded-full bg-zinc-900 transition-all duration-300 dark:bg-zinc-200"
                           style={{ width: `${Math.min(100, appliedToSelectedPct)}%` }}
@@ -238,7 +238,7 @@ export default function OfficerDashboardPage() {
                           Selected to Accepted
                         </span>
                       </div>
-                      <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-zinc-800">
+                      <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                         <div
                           className="h-full rounded-full bg-emerald-600 transition-all duration-300 dark:bg-emerald-400"
                           style={{ width: `${Math.min(100, selectedToAcceptedPct)}%` }}
@@ -251,7 +251,7 @@ export default function OfficerDashboardPage() {
 
               {/* Bottom Analytics Row (expands to fill remaining screen height) */}
               <section className="grid flex-1 gap-6 lg:grid-cols-12">
-                <div className="flex flex-col rounded-xl border border-stone-200/90 bg-white/95 p-6 shadow-xs lg:col-span-4 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-col rounded-xl border border-zinc-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:col-span-4 dark:border-zinc-800 dark:bg-zinc-900">
                   <div>
                     <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
                       Round-Wise Rejections
@@ -261,7 +261,7 @@ export default function OfficerDashboardPage() {
                     </p>
                   </div>
                   {rejections.length === 0 ? (
-                    <div className="mt-5 flex flex-1 items-center justify-center rounded-xl border border-dashed border-stone-200 py-10 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                    <div className="mt-5 flex flex-1 items-center justify-center rounded-xl border border-dashed border-zinc-200 py-10 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                       No rejection data recorded yet.
                     </div>
                   ) : (
@@ -276,7 +276,7 @@ export default function OfficerDashboardPage() {
                               {item.rejected_count}
                             </span>
                           </div>
-                          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-zinc-800">
+                          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                             <div
                               className="h-full rounded-full bg-rose-500 transition-all duration-300"
                               style={{
@@ -290,8 +290,8 @@ export default function OfficerDashboardPage() {
                   )}
                 </div>
 
-                <div className="flex flex-col overflow-hidden rounded-xl border border-stone-200/90 bg-white/95 shadow-xs lg:col-span-8 dark:border-zinc-800 dark:bg-zinc-900">
-                  <div className="border-b border-stone-200/90 px-6 py-5 dark:border-zinc-800">
+                <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:col-span-8 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="border-b border-zinc-200 px-6 py-5 dark:border-zinc-800">
                     <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
                       Company-Wise Trend
                     </h2>
@@ -306,8 +306,8 @@ export default function OfficerDashboardPage() {
                     </div>
                   ) : (
                     <div className="flex-1 overflow-x-auto">
-                      <table className="min-w-full divide-y divide-stone-200 text-left text-sm dark:divide-zinc-800">
-                        <thead className="bg-[#faf6ef] text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
+                      <table className="min-w-full divide-y divide-zinc-200 text-left text-sm dark:divide-zinc-800">
+                        <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
                           <tr>
                             <th className="px-6 py-3.5">Company</th>
                             <th className="px-6 py-3.5 text-right">Applied</th>
@@ -317,11 +317,11 @@ export default function OfficerDashboardPage() {
                             <th className="px-6 py-3.5 text-right">Conversion</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-stone-100 dark:divide-zinc-800/70">
+                        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                           {trends.map((row) => (
                             <tr
                               key={row.drive_id}
-                              className="transition-colors hover:bg-stone-50/90 dark:hover:bg-zinc-800/40"
+                              className="transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40"
                             >
                               <td className="px-6 py-4 font-medium text-zinc-900 dark:text-white">
                                 {row.company_name}

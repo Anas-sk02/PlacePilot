@@ -18,7 +18,6 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
-import AmbientBackdrop from './AmbientBackdrop';
 import StatusBadge from './StatusBadge';
 
 export default function AppShell({ children }) {
@@ -58,9 +57,9 @@ export default function AppShell({ children }) {
   const sidebarContent = (isMobile = false) => {
     const isCompact = !isMobile && collapsed;
     return (
-      <div className="flex h-full flex-col justify-between bg-[#fcf9f3]/80 text-zinc-900 backdrop-blur-md dark:bg-[#16161a] dark:text-zinc-100">
+      <div className="flex h-full flex-col justify-between bg-white text-zinc-900 dark:bg-[#16161a] dark:text-zinc-100">
         <div>
-          <div className="flex h-14 items-center justify-between border-b border-stone-200/90 px-4 dark:border-zinc-800">
+          <div className="flex h-14 items-center justify-between border-b border-zinc-200 px-4 dark:border-zinc-800">
             <Link
               to="/"
               onClick={() => setMobileNavOpen(false)}
@@ -121,8 +120,8 @@ export default function AppShell({ children }) {
                     title={isCompact ? item.label : undefined}
                     className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${
                       active
-                        ? 'bg-stone-200/75 text-zinc-900 dark:bg-zinc-800 dark:text-white'
-                        : 'text-zinc-600 hover:bg-stone-200/45 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-100'
+                        ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-zinc-800 dark:text-white'
+                        : 'text-zinc-600 hover:bg-zinc-100/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-100'
                     }`}
                   >
                     <Icon
@@ -140,7 +139,7 @@ export default function AppShell({ children }) {
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-stone-200/90 p-3 dark:border-zinc-800">
+        <div className="space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
           {!isCompact && (
             <div className="flex items-center gap-2.5 px-1 py-1">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-semibold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
@@ -177,10 +176,9 @@ export default function AppShell({ children }) {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#f5efe6] text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
-      <AmbientBackdrop />
+    <div className="flex min-h-screen bg-zinc-100 text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
       <aside
-        className={`relative z-10 hidden shrink-0 border-r border-stone-200/90 transition-[width] duration-150 lg:sticky lg:top-0 lg:block lg:h-screen dark:border-zinc-800 ${
+        className={`hidden shrink-0 border-r border-zinc-200 transition-[width] duration-150 lg:sticky lg:top-0 lg:block lg:h-screen dark:border-zinc-800 ${
           collapsed ? 'w-16' : 'w-60'
         }`}
       >
@@ -193,20 +191,20 @@ export default function AppShell({ children }) {
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative z-10 h-full w-64 border-r border-stone-200/90 shadow-xl dark:border-zinc-800">
+          <aside className="relative z-10 h-full w-64 border-r border-zinc-200 shadow-xl dark:border-zinc-800">
             {sidebarContent(true)}
           </aside>
         </div>
       )}
 
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-stone-200/90 bg-[#fcf9f3]/80 px-4 backdrop-blur-md sm:px-6 lg:px-8 dark:border-zinc-800 dark:bg-[#16161a]/90">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8 dark:border-zinc-800 dark:bg-[#16161a]/95">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
-              className="rounded-md border border-stone-200 p-1.5 text-zinc-600 hover:bg-stone-100 lg:hidden dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="rounded-md border border-zinc-200 p-1.5 text-zinc-600 hover:bg-zinc-100 lg:hidden dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -228,7 +226,7 @@ export default function AppShell({ children }) {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white/90 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-stone-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             {theme === 'dark' ? (
               <>
