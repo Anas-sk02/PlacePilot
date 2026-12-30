@@ -55,15 +55,22 @@ export default function LandingPage() {
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-medium text-zinc-600 md:flex dark:text-zinc-400">
-            <a href="#workflow" className="hover:text-zinc-900 dark:hover:text-white">
-              How It Works
-            </a>
-            <a href="#portals" className="hover:text-zinc-900 dark:hover:text-white">
-              Portals
-            </a>
-            <a href="#security" className="hover:text-zinc-900 dark:hover:text-white">
-              Security
-            </a>
+            {[
+              { id: 'workflow', label: 'How It Works' },
+              { id: 'portals', label: 'Portals' },
+              { id: 'security', label: 'Security' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() =>
+                  document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' })
+                }
+                className="cursor-pointer hover:text-zinc-900 dark:hover:text-white"
+              >
+                {item.label}
+              </button>
+            ))}
           </nav>
 
           <div className="flex items-center gap-2">
