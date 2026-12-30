@@ -399,7 +399,7 @@ export default function StudentProfilePage() {
                   All fields below are required before applying to placement drives.
                 </p>
 
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <div>
                     <label
                       htmlFor="name"
@@ -583,7 +583,7 @@ export default function StudentProfilePage() {
                     No custom fields have been defined by your Placement Officer.
                   </p>
                 ) : (
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {customFields.map((field) => {
                       const val = form.custom_attributes[field.field_key];
                       if (field.field_type === 'boolean') {

@@ -66,6 +66,9 @@ describe('Landing Page, Left Sidebar, Custom Dropdown & Light/Dark Modes', () =>
     );
 
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+    const mainEl = document.querySelector('main');
+    expect(mainEl).toHaveClass('w-full', 'flex-1');
+    expect(mainEl).not.toHaveClass('max-w-6xl');
     expect(screen.getByRole('link', { name: /Analytics Dashboard/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Verification Queue/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Drives & AI Rules/i })).toBeInTheDocument();
