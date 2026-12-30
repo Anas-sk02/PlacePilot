@@ -2,6 +2,7 @@ import { ArrowLeft, Check, GraduationCap, Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import heroIllustration from '../assets/student-campus-hero.jpg';
 import { useTheme } from '../theme/ThemeContext';
+import AmbientBackdrop from './AmbientBackdrop';
 
 const HIGHLIGHTS = [
   'Deterministic 4-state eligibility reasons for every drive',
@@ -13,9 +14,10 @@ export default function AuthLayout({ children, badge = 'Campus Placement Portal'
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="flex min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
+    <div className="relative flex min-h-screen bg-[#ebeff5] text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
+      <AmbientBackdrop />
       {/* Left Clean Editorial Panel */}
-      <div className="hidden flex-col justify-between border-r border-zinc-200 bg-zinc-100/70 p-10 lg:flex lg:w-[46%] dark:border-zinc-800 dark:bg-[#16161a]">
+      <div className="relative z-10 hidden flex-col justify-between border-r border-zinc-200/80 bg-white/60 p-10 backdrop-blur-md lg:flex lg:w-[46%] dark:border-zinc-800 dark:bg-[#16161a]">
         <div className="flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
@@ -63,7 +65,7 @@ export default function AuthLayout({ children, badge = 'Campus Placement Portal'
       </div>
 
       {/* Right Form Container */}
-      <div className="flex flex-1 flex-col">
+      <div className="relative z-10 flex flex-1 flex-col">
         <header className="flex items-center justify-between px-4 py-4 sm:px-8">
           <Link
             to="/"

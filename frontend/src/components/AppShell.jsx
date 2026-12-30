@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
+import AmbientBackdrop from './AmbientBackdrop';
 import StatusBadge from './StatusBadge';
 
 export default function AppShell({ children }) {
@@ -57,7 +58,7 @@ export default function AppShell({ children }) {
   const sidebarContent = (isMobile = false) => {
     const isCompact = !isMobile && collapsed;
     return (
-      <div className="flex h-full flex-col justify-between bg-white text-zinc-900 dark:bg-[#16161a] dark:text-zinc-100">
+      <div className="flex h-full flex-col justify-between bg-white/75 text-zinc-900 backdrop-blur-md dark:bg-[#16161a] dark:text-zinc-100">
         <div>
           <div className="flex h-14 items-center justify-between border-b border-zinc-200 px-4 dark:border-zinc-800">
             <Link
@@ -176,9 +177,10 @@ export default function AppShell({ children }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
+    <div className="relative flex min-h-screen bg-[#ebeff5] text-zinc-900 dark:bg-[#111113] dark:text-zinc-100">
+      <AmbientBackdrop />
       <aside
-        className={`hidden shrink-0 border-r border-zinc-200 transition-[width] duration-150 lg:sticky lg:top-0 lg:block lg:h-screen dark:border-zinc-800 ${
+        className={`relative z-10 hidden shrink-0 border-r border-zinc-200/80 transition-[width] duration-150 lg:sticky lg:top-0 lg:block lg:h-screen dark:border-zinc-800 ${
           collapsed ? 'w-16' : 'w-60'
         }`}
       >
@@ -191,14 +193,14 @@ export default function AppShell({ children }) {
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative z-10 h-full w-64 border-r border-zinc-200 shadow-xl dark:border-zinc-800">
+          <aside className="relative z-10 h-full w-64 border-r border-zinc-200/80 shadow-xl dark:border-zinc-800">
             {sidebarContent(true)}
           </aside>
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/90 px-4 backdrop-blur-sm sm:px-6 lg:px-8 dark:border-zinc-800 dark:bg-[#16161a]/90">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/70 px-4 backdrop-blur-md sm:px-6 lg:px-8 dark:border-zinc-800 dark:bg-[#16161a]/90">
           <div className="flex items-center gap-3">
             <button
               type="button"
